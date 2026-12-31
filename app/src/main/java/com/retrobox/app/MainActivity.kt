@@ -97,8 +97,9 @@ class MainActivity : ComponentActivity() {private fun openTestGame() {
                                 Text("IMPORTAR JUEGOS")
                             }
                         }
-                    }Button(onClick = { openTestGame() }) {
-    Text("PROBAR JUEGO")
+                    }       
+                            Button(onClick = { openTestGame() }) {
+Text("PROBAR JUEGO")
 }
 
                     Text("ELIGE TU CONSOLA",
