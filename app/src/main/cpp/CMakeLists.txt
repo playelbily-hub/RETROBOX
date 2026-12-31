@@ -14,6 +14,7 @@ FetchContent_Declare(
     GIT_REPOSITORY https://github.com/libretro/gambatte-libretro.git
     GIT_TAG master
     GIT_SHALLOW TRUE
+    GIT_SUBMODULES_RECURSE TRUE
 )
 
 FetchContent_GetProperties(gambatte)
@@ -117,6 +118,7 @@ FetchContent_Declare(
     GIT_REPOSITORY https://github.com/libretro/libretro-fceumm.git
     GIT_TAG master
     GIT_SHALLOW TRUE
+    GIT_SUBMODULES_RECURSE TRUE
 )
 
 FetchContent_GetProperties(fceumm)
@@ -127,6 +129,7 @@ endif()
 
 set(FCEUMM_ROOT ${fceumm_SOURCE_DIR})
 set(FCEUMM_CORE ${FCEUMM_ROOT}/src)
+
 set(FCEUMM_COMMON
     ${FCEUMM_CORE}/drivers/libretro/libretro-common
 )
