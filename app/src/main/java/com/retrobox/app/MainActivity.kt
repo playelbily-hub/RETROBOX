@@ -39,8 +39,11 @@ class MainActivity : ComponentActivity() {
                 "ROM",
                 "/storage/emulated/0/ROMs/SuperMarioBrosMini.gb"
             )
-            putExtra("CONFIGFILE", "")
-            putExtra("LIBRETRO", "")
+
+            putExtra(
+                "LIBRETRO",
+                "/data/user/0/com.retroarch/cores/gambatte_libretro_android.so"
+            )
         }
 
         try {
@@ -60,7 +63,8 @@ class MainActivity : ComponentActivity() {
         if (uris.isNotEmpty()) {
             uris.forEach {
                 contentResolver.takePersistableUriPermission(
-                    it, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    it,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
             }
         }
@@ -73,6 +77,7 @@ class MainActivity : ComponentActivity() {
             var selected by remember {
                 mutableStateOf("Game Boy / GBA")
             }
+
             var count by remember {
                 mutableIntStateOf(0)
             }
@@ -85,7 +90,8 @@ class MainActivity : ComponentActivity() {
                 )
             ) {
                 Column(
-                    Modifier.fillMaxSize()
+                    Modifier
+                        .fillMaxSize()
                         .background(Ink)
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -158,9 +164,11 @@ class MainActivity : ComponentActivity() {
                     ) {
                         items(consoles) { console ->
                             Card(
-                                Modifier.fillMaxWidth().clickable {
-                                    selected = console
-                                },
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        selected = console
+                                    },
                                 colors = CardDefaults.cardColors(
                                     containerColor =
                                         if (selected == console)
@@ -238,10 +246,12 @@ fun Pad(label: String) {
         color = if (label in listOf("A", "B", "X", "Y"))
             Mint else Color(0xFF343B4B),
         shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.padding(3.dp).size(
-            width = if (label.length > 1) 76.dp else 42.dp,
-            height = 38.dp
-        )
+        modifier = Modifier
+            .padding(3.dp)
+            .size(
+                width = if (label.length > 1) 76.dp else 42.dp,
+                height = 38.dp
+            )
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
