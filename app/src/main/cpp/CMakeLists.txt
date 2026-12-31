@@ -239,6 +239,7 @@ find_library(m-lib m)
 
 target_link_libraries(retrobox_engine
     ${log-lib}
+    ${CMAKE_DL_LIBS}
 )
 
 target_link_libraries(fceumm_core
