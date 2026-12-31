@@ -1,7 +1,8 @@
-
 package com.retrobox.app
 
+import android.net.Uri
 import android.os.Bundle
+import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,35 +27,108 @@ private val Cream = Color(0xFFF4EBD0)
 private val Mint = Color(0xFF9FE3B2)
 private val Amber = Color(0xFFFFC66D)
 
+data class GameFile(
+    val uri: Uri,
+    val name: String
+)
+
 class MainActivity : ComponentActivity() {
+
+    private val importedGames = mutableStateListOf<GameFile>()
 
     private val picker = registerForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
-        if (uris.isNotEmpty()) {
-            uris.forEach { uri ->
-                try {
-                    contentResolver.takePersistableUriPermission(
-                        uri,
-                        android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    )
-                } catch (_: SecurityException) {
-                    // La selección sigue siendo válida para esta sesión.
-                }
+        uris.forEach { uri ->
+            try {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: SecurityException) {
             }
 
-            importedCount += uris.size
+            if (importedGames.none { it.uri == uri }) {
+                importedGames.add(
+                    GameFile(uri, getGameName(uri))
+                )
+            }
         }
+
+        saveGames()
     }
 
-    private var importedCount by mutableIntStateOf(0)
+    private fun getGameName(uri: Uri): String {
+        var name = uri.lastPathSegment ?: "Juego sin nombre"
+
+        try {
+            contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val index = cursor.getColumnIndex(
+                        OpenableColumns.DISPLAY_NAME
+                    )
+                    if (index >= 0) {
+                        name = cursor.getString(index) ?: name
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+
+        return name
+    }
+
+    private fun saveGames() {
+        val games = importedGames.map {
+            it.uri.toString()
+        }.toSet()
+
+        getSharedPreferences(
+            "retrobox_library",
+            MODE_PRIVATE
+        ).edit()
+            .putStringSet("games", games)
+            .apply()
+    }
+
+    private fun loadGames() {
+        val games = getSharedPreferences(
+            "retrobox_library",
+            MODE_PRIVATE
+        ).getStringSet("games", emptySet()) ?: emptySet()
+
+        games.forEach { savedUri ->
+            try {
+                val uri = Uri.parse(savedUri)
+
+                contentResolver.openFileDescriptor(uri, "r")?.close()
+
+                importedGames.add(
+                    GameFile(uri, getGameName(uri))
+                )
+            } catch (_: Exception) {
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        loadGames()
+
         setContent {
             var selected by remember {
                 mutableStateOf("Game Boy / GBA")
+            }
+
+            var selectedGame by remember {
+                mutableStateOf<String?>(null)
             }
 
             MaterialTheme(
@@ -97,7 +171,7 @@ class MainActivity : ComponentActivity() {
                             )
 
                             Text(
-                                "$importedCount archivos importados",
+                                "${importedGames.size} juegos importados",
                                 color = Cream,
                                 fontSize = 20.sp
                             )
@@ -111,26 +185,80 @@ class MainActivity : ComponentActivity() {
                     }
 
                     Text(
-                        "ELIGE TU CONSOLA",
-                        color = Cream,
+                        "MIS JUEGOS",
+                        color = Amber,
                         fontWeight = FontWeight.Bold
-                    )
-
-                    val consoles = listOf(
-                        "Game Boy / GBA",
-                        "Super Nintendo",
-                        "Mega Drive",
-                        "Nintendo DS",
-                        "PlayStation 1",
-                        "Arcade",
-                        "MAME",
-                        "Nintendo 64"
                     )
 
                     LazyColumn(
                         Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
+                        if (importedGames.isEmpty()) {
+                            item {
+                                Text(
+                                    "Todavía no has importado juegos.",
+                                    color = Cream
+                                )
+                            }
+                        }
+
+                        items(
+                            importedGames,
+                            key = { it.uri.toString() }
+                        ) { game ->
+                            Card(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        selectedGame = game.uri.toString()
+                                    },
+                                colors = CardDefaults.cardColors(
+                                    containerColor =
+                                        if (selectedGame == game.uri.toString())
+                                            Color(0xFF34483F)
+                                        else Panel
+                                )
+                            ) {
+                                Column(Modifier.padding(12.dp)) {
+                                    Text(
+                                        game.name,
+                                        color = Cream,
+                                        fontWeight = FontWeight.Bold
+                                    )
+
+                                    Text(
+                                        if (selectedGame == game.uri.toString())
+                                            "Juego seleccionado"
+                                        else
+                                            "Toca para seleccionar",
+                                        color = Mint,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
+                        }
+
+                        item {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "ELIGE TU CONSOLA",
+                                color = Cream,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
+                        val consoles = listOf(
+                            "Game Boy / GBA",
+                            "Super Nintendo",
+                            "Mega Drive",
+                            "Nintendo DS",
+                            "PlayStation 1",
+                            "Arcade",
+                            "MAME",
+                            "Nintendo 64"
+                        )
+
                         items(consoles) { console ->
                             Card(
                                 Modifier
