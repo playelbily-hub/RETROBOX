@@ -13,10 +13,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -25,8 +27,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.consume
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -36,6 +41,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.nio.ShortBuffer
+import kotlin.math.sqrt
 
 private val Ink = Color(0xFF080B12)
 private val Panel = Color(0xFF151C29)
@@ -71,12 +77,12 @@ class MainActivity : ComponentActivity() {
     private fun setGameImmersive(enabled: Boolean) {
         window.decorView.systemUiVisibility =
             if (enabled) {
-                (View.SYSTEM_UI_FLAG_FULLSCREEN
-                    or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                    or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                    or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                    or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                    or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
+                View.SYSTEM_UI_FLAG_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
             } else {
                 View.SYSTEM_UI_FLAG_VISIBLE
             }
@@ -128,14 +134,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun saveGames() {
-        val games = importedGames.map {
-            it.uri.toString()
-        }.toSet()
+        val games = importedGames.map { it.uri.toString() }.toSet()
 
-        getSharedPreferences(
-            "retrobox_library",
-            MODE_PRIVATE
-        ).edit()
+        getSharedPreferences("retrobox_library", MODE_PRIVATE)
+            .edit()
             .putStringSet("games", games)
             .apply()
     }
@@ -150,9 +152,7 @@ class MainActivity : ComponentActivity() {
             try {
                 val uri = Uri.parse(savedUri)
                 contentResolver.openFileDescriptor(uri, "r")?.close()
-                importedGames.add(
-                    GameFile(uri, getGameName(uri))
-                )
+                importedGames.add(GameFile(uri, getGameName(uri)))
             } catch (_: Exception) {
             }
         }
@@ -160,7 +160,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         loadGames()
 
         setContent {
@@ -190,7 +189,6 @@ class MainActivity : ComponentActivity() {
                 it.uri.toString() == selectedGame
             }
 
-            // MOTOR DE EMULACIÓN
             LaunchedEffect(isPlaying) {
                 while (isPlaying) {
                     try {
@@ -240,8 +238,6 @@ class MainActivity : ComponentActivity() {
                 )
             ) {
                 if (isPlaying) {
-
-                    // PANTALLA DE JUEGO A PANTALLA COMPLETA
                     Box(
                         Modifier
                             .fillMaxSize()
@@ -256,7 +252,16 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
-                        // BOTÓN PARA VOLVER A LA BIBLIOTECA
+                        Text(
+                            "RETROBOX  |  M PERFORMANCE",
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(14.dp),
+                            color = LightBlue.copy(alpha = 0.75f),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Black
+                        )
+
                         Surface(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
@@ -273,7 +278,7 @@ class MainActivity : ComponentActivity() {
                                         screenImage = null
                                     }
                                 },
-                            color = Color.Black.copy(alpha = 0.45f),
+                            color = Color.Black.copy(alpha = 0.55f),
                             shape = RoundedCornerShape(20.dp),
                             border = androidx.compose.foundation.BorderStroke(
                                 1.dp,
@@ -292,344 +297,284 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
-                        // MANDO TRANSPARENTE BMW M
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .align(Alignment.BottomCenter)
                                 .padding(
-                                    start = 12.dp,
-                                    end = 12.dp,
+                                    start = 16.dp,
+                                    end = 16.dp,
                                     bottom = 16.dp
                                 ),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.Bottom
                         ) {
-
-                            // CRUCETA IZQUIERDA
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Pad("▲", 4, true) {
-                                    nativeSetButton(4, it)
+                            // JOYSTICK CIRCULAR DE 8 DIRECCIONES
+                            Joystick(
+                                onDirection = { button, pressed ->
+                                    nativeSetButton(button, pressed)
                                 }
+                            )
 
-                                Row {
-                                    Pad("◀", 6, true) {
-                                        nativeSetButton(6, it)
-                                    }
-                                    Pad("●", null, true) {}
-                                    Pad("▶", 7, true) {
-                                        nativeSetButton(7, it)
-                                    }
-                                }
-
-                                Pad("▼", 5, true) {
-                                    nativeSetButton(5, it)
-                                }
-                            }
-
-                            // BOTONES DERECHOS
+                            // BOTONES DE ACCIÓN
                             Row(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Pad("Y", 1, true) {
-                                    nativeSetButton(1, it)
+                                GameButton("Y", 1) { nativeSetButton(1, it) }
+
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    GameButton("X", 9) { nativeSetButton(9, it) }
+                                    GameButton("B", 0) { nativeSetButton(0, it) }
                                 }
 
-                                Column {
-                                    Pad("X", 9, true) {
-                                        nativeSetButton(9, it)
-                                    }
-                                    Pad("B", 0, true) {
-                                        nativeSetButton(0, it)
-                                    }
-                                }
-
-                                Pad("A", 8, true) {
-                                    nativeSetButton(8, it)
-                                }
+                                GameButton("A", 8) { nativeSetButton(8, it) }
                             }
                         }
 
-                        // SELECT Y START
                         Row(
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .padding(bottom = 5.dp),
                             horizontalArrangement = Arrangement.Center
                         ) {
-                            Pad("SELECT", 2, true) {
+                            GameButton("SELECT", 2) {
                                 nativeSetButton(2, it)
                             }
-                            Pad("START", 3, true) {
+                            GameButton("START", 3) {
                                 nativeSetButton(3, it)
                             }
                         }
-
-                        // FIRMA M PERFORMANCE
-                        Text(
-                            "RETROBOX  |  M PERFORMANCE",
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .padding(14.dp),
-                            color = LightBlue.copy(alpha = 0.75f),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Black
-                        )
                     }
-
                 } else {
-
-                    // MENÚ PRINCIPAL
-                    Column(
+                    Box(
                         Modifier
                             .fillMaxSize()
                             .background(Ink)
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        RacingBackdrop()
 
-                        ArcadeHero()
-
-                        // PANEL DE BIBLIOTECA
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(
-                                containerColor = Panel
-                            ),
-                            shape = RoundedCornerShape(14.dp)
+                        Column(
+                            Modifier
+                                .fillMaxSize()
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Column(
-                                Modifier.padding(12.dp)
+                            ArcadeHero()
+
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = Panel.copy(alpha = 0.94f)
+                                ),
+                                shape = RoundedCornerShape(14.dp)
                             ) {
-                                Text(
-                                    "MI BIBLIOTECA",
-                                    color = LightBlue,
-                                    fontWeight = FontWeight.Black,
-                                    fontSize = 17.sp
-                                )
-
-                                Text(
-                                    "${importedGames.size} juegos importados",
-                                    color = Cream,
-                                    fontSize = 19.sp
-                                )
-
-                                Button(
-                                    onClick = {
-                                        picker.launch(arrayOf("*/*"))
-                                    },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = Blue
-                                    )
-                                ) {
+                                Column(Modifier.padding(12.dp)) {
                                     Text(
-                                        "IMPORTAR JUEGOS",
-                                        fontWeight = FontWeight.Bold
+                                        "MI BIBLIOTECA",
+                                        color = LightBlue,
+                                        fontWeight = FontWeight.Black,
+                                        fontSize = 17.sp
                                     )
-                                }
-                            }
-                        }
 
-                        Text(
-                            "MIS JUEGOS",
-                            color = Red,
-                            fontWeight = FontWeight.Black
-                        )
-
-                        LazyColumn(
-                            Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
-                            if (importedGames.isEmpty()) {
-                                item {
                                     Text(
-                                        "Todavía no has importado juegos.",
-                                        color = Grey
+                                        "${importedGames.size} juegos importados",
+                                        color = Cream,
+                                        fontSize = 19.sp
                                     )
-                                }
-                            }
 
-                            items(
-                                importedGames,
-                                key = { it.uri.toString() }
-                            ) { game ->
-                                Card(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            selectedGame = game.uri.toString()
+                                    Button(
+                                        onClick = {
+                                            picker.launch(arrayOf("*/*"))
                                         },
-                                    colors = CardDefaults.cardColors(
-                                        containerColor =
-                                            if (selectedGame == game.uri.toString())
-                                                Color(0xFF123C70)
-                                            else Panel
-                                    ),
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    Column(
-                                        Modifier.padding(12.dp)
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = Blue
+                                        )
                                     ) {
                                         Text(
-                                            game.name,
-                                            color = Cream,
+                                            "IMPORTAR JUEGOS",
                                             fontWeight = FontWeight.Bold
-                                        )
-
-                                        Text(
-                                            if (selectedGame == game.uri.toString())
-                                                "✓ Juego seleccionado"
-                                            else
-                                                "Toca para seleccionar",
-                                            color = LightBlue,
-                                            fontSize = 11.sp
                                         )
                                     }
                                 }
                             }
 
-                            item {
-                                Button(
-                                    onClick = {
-                                        val game = currentGame
+                            Text(
+                                "MIS JUEGOS",
+                                color = Red,
+                                fontWeight = FontWeight.Black
+                            )
 
-                                        if (game != null) {
-                                            scope.launch {
-                                                gameStatus = "Cargando juego..."
+                            LazyColumn(
+                                Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                if (importedGames.isEmpty()) {
+                                    item {
+                                        Text(
+                                            "Todavía no has importado juegos.",
+                                            color = Grey
+                                        )
+                                    }
+                                }
 
-                                                try {
-                                                    val rom = withContext(
-                                                        Dispatchers.IO
-                                                    ) {
-                                                        contentResolver
-                                                            .openInputStream(game.uri)
-                                                            ?.use { it.readBytes() }
-                                                    }
+                                items(
+                                    importedGames,
+                                    key = { it.uri.toString() }
+                                ) { game ->
+                                    Card(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                selectedGame = game.uri.toString()
+                                            },
+                                        colors = CardDefaults.cardColors(
+                                            containerColor =
+                                                if (selectedGame == game.uri.toString())
+                                                    Color(0xFF123C70)
+                                                else Panel.copy(alpha = 0.94f)
+                                        ),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Column(Modifier.padding(12.dp)) {
+                                            Text(
+                                                game.name,
+                                                color = Cream,
+                                                fontWeight = FontWeight.Bold
+                                            )
 
-                                                    if (rom == null || rom.isEmpty()) {
-                                                        gameStatus = "No se pudo leer la ROM"
-                                                    } else {
-                                                        val loaded = withContext(
-                                                            Dispatchers.Default
+                                            Text(
+                                                if (selectedGame == game.uri.toString())
+                                                    "✓ Juego seleccionado"
+                                                else
+                                                    "Toca para seleccionar",
+                                                color = LightBlue,
+                                                fontSize = 11.sp
+                                            )
+                                        }
+                                    }
+                                }
+
+                                item {
+                                    Button(
+                                        onClick = {
+                                            val game = currentGame
+
+                                            if (game != null) {
+                                                scope.launch {
+                                                    gameStatus = "Cargando juego..."
+
+                                                    try {
+                                                        val rom = withContext(
+                                                            Dispatchers.IO
                                                         ) {
-                                                            nativeInit(
-                                                                filesDir.absolutePath
-                                                            ) && nativeLoadGame(rom)
+                                                            contentResolver
+                                                                .openInputStream(game.uri)
+                                                                ?.use { it.readBytes() }
                                                         }
 
-                                                        if (loaded) {
-                                                            screenImage = null
-                                                            gameStatus = "Juego iniciado"
-                                                            setGameImmersive(true)
-                                                            isPlaying = true
+                                                        if (rom == null || rom.isEmpty()) {
+                                                            gameStatus =
+                                                                "No se pudo leer la ROM"
                                                         } else {
-                                                            gameStatus = "No se pudo cargar la ROM"
+                                                            val loaded = withContext(
+                                                                Dispatchers.Default
+                                                            ) {
+                                                                nativeInit(
+                                                                    filesDir.absolutePath
+                                                                ) && nativeLoadGame(rom)
+                                                            }
+
+                                                            if (loaded) {
+                                                                screenImage = null
+                                                                gameStatus = "Juego iniciado"
+                                                                setGameImmersive(true)
+                                                                isPlaying = true
+                                                            } else {
+                                                                gameStatus =
+                                                                    "No se pudo cargar la ROM"
+                                                            }
                                                         }
+                                                    } catch (_: Exception) {
+                                                        gameStatus =
+                                                            "Error al abrir el archivo"
                                                     }
-                                                } catch (_: Exception) {
-                                                    gameStatus = "Error al abrir el archivo"
                                                 }
                                             }
-                                        }
-                                    },
-                                    enabled = currentGame != null,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = Red
-                                    ),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        "▶  INICIAR JUEGO",
-                                        fontWeight = FontWeight.Black
-                                    )
-                                }
-                            }
-
-                            item {
-                                Text(
-                                    "ELIGE TU CONSOLA",
-                                    color = LightBlue,
-                                    fontWeight = FontWeight.Black,
-                                    modifier = Modifier.padding(vertical = 8.dp)
-                                )
-                            }
-
-                            val consoles = listOf(
-                                "Game Boy / Game Boy Color",
-                                "Super Nintendo · Próximamente",
-                                "Mega Drive · Próximamente",
-                                "Nintendo DS · Próximamente",
-                                "PlayStation 1 · Próximamente",
-                                "Arcade · Próximamente",
-                                "MAME · Próximamente",
-                                "Nintendo 64 · Próximamente"
-                            )
-
-                            items(consoles) { console ->
-                                Card(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            selected = console
                                         },
-                                    colors = CardDefaults.cardColors(
-                                        containerColor =
-                                            if (selected == console)
-                                                Color(0xFF123C70)
-                                            else Panel
-                                    )
-                                ) {
+                                        enabled = currentGame != null,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = Red
+                                        ),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            "▶  INICIAR JUEGO",
+                                            fontWeight = FontWeight.Black
+                                        )
+                                    }
+                                }
+
+                                item {
                                     Text(
-                                        console,
-                                        Modifier.padding(13.dp),
-                                        color = Cream,
-                                        fontWeight = FontWeight.Bold
+                                        "ELIGE TU CONSOLA",
+                                        color = LightBlue,
+                                        fontWeight = FontWeight.Black,
+                                        modifier = Modifier.padding(vertical = 8.dp)
                                     )
                                 }
+
+                                val consoles = listOf(
+                                    "Game Boy / Game Boy Color",
+                                    "Super Nintendo · Próximamente",
+                                    "Mega Drive · Próximamente",
+                                    "Nintendo DS · Próximamente",
+                                    "PlayStation 1 · Próximamente",
+                                    "Arcade · Próximamente",
+                                    "MAME · Próximamente",
+                                    "Nintendo 64 · Próximamente"
+                                )
+
+                                items(consoles) { console ->
+                                    Card(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                selected = console
+                                            },
+                                        colors = CardDefaults.cardColors(
+                                            containerColor =
+                                                if (selected == console)
+                                                    Color(0xFF123C70)
+                                                else Panel.copy(alpha = 0.94f)
+                                        )
+                                    ) {
+                                        Text(
+                                            console,
+                                            Modifier.padding(13.dp),
+                                            color = Cream,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
                             }
-                        }
 
-                        Text(
-                            gameStatus,
-                            color = LightBlue,
-                            fontSize = 11.sp
-                        )
+                            Text(
+                                gameStatus,
+                                color = LightBlue,
+                                fontSize = 11.sp
+                            )
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                Modifier
-                                    .weight(1f)
-                                    .height(4.dp)
-                                    .background(Blue)
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Box(
-                                Modifier
-                                    .weight(1f)
-                                    .height(4.dp)
-                                    .background(Color.White)
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Box(
-                                Modifier
-                                    .weight(1f)
-                                    .height(4.dp)
-                                    .background(Red)
+                            PerformanceStripes()
+
+                            Text(
+                                "RETROBOX · BMW M PERFORMANCE · V0.3",
+                                color = Grey,
+                                fontSize = 10.sp,
+                                modifier = Modifier.align(Alignment.CenterHorizontally)
                             )
                         }
-
-                        Text(
-                            "RETROBOX · BMW M PERFORMANCE · V0.2",
-                            color = Grey,
-                            fontSize = 10.sp,
-                            modifier = Modifier.align(Alignment.CenterHorizontally)
-                        )
                     }
                 }
             }
@@ -643,61 +588,238 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-// MANDO VIRTUAL TRANSPARENTE
+// FONDO DE CARBONO Y SILUETA DEPORTIVA
 
 @Composable
-fun Pad(
+fun RacingBackdrop() {
+    Canvas(Modifier.fillMaxSize()) {
+        drawRect(Ink)
+
+        val step = 18.dp.toPx()
+
+        var x = -size.height
+        while (x < size.width) {
+            drawLine(
+                color = Color.White.copy(alpha = 0.035f),
+                start = Offset(x, 0f),
+                end = Offset(x + size.height, size.height),
+                strokeWidth = 2.dp.toPx()
+            )
+            x += step
+        }
+
+        // Silueta decorativa de un coche deportivo
+        val carY = size.height * 0.22f
+        val carWidth = size.width * 0.78f
+        val carX = size.width * 0.11f
+
+        drawRoundRect(
+            color = Color(0xFF202C3D).copy(alpha = 0.55f),
+            topLeft = Offset(carX, carY + 45.dp.toPx()),
+            size = Size(carWidth, 65.dp.toPx()),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(35.dp.toPx())
+        )
+
+        drawRoundRect(
+            color = Color(0xFF263B55).copy(alpha = 0.55f),
+            topLeft = Offset(
+                carX + carWidth * 0.22f,
+                carY + 5.dp.toPx()
+            ),
+            size = Size(carWidth * 0.48f, 65.dp.toPx()),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(35.dp.toPx())
+        )
+
+        drawRoundRect(
+            color = Ink,
+            topLeft = Offset(
+                carX + carWidth * 0.30f,
+                carY + 17.dp.toPx()
+            ),
+            size = Size(carWidth * 0.32f, 35.dp.toPx()),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx())
+        )
+
+        drawCircle(
+            color = Color(0xFF05070B),
+            radius = 25.dp.toPx(),
+            center = Offset(carX + carWidth * 0.25f, carY + 108.dp.toPx())
+        )
+
+        drawCircle(
+            color = Blue.copy(alpha = 0.65f),
+            radius = 12.dp.toPx(),
+            center = Offset(carX + carWidth * 0.25f, carY + 108.dp.toPx()),
+            style = Stroke(width = 3.dp.toPx())
+        )
+
+        drawCircle(
+            color = Color(0xFF05070B),
+            radius = 25.dp.toPx(),
+            center = Offset(carX + carWidth * 0.78f, carY + 108.dp.toPx())
+        )
+
+        drawCircle(
+            color = Red.copy(alpha = 0.65f),
+            radius = 12.dp.toPx(),
+            center = Offset(carX + carWidth * 0.78f, carY + 108.dp.toPx()),
+            style = Stroke(width = 3.dp.toPx())
+        )
+    }
+}
+
+// JOYSTICK CIRCULAR CON MOVIMIENTO EN 8 DIRECCIONES
+
+@Composable
+fun Joystick(
+    onDirection: (Int, Boolean) -> Unit
+) {
+    var knob by remember { mutableStateOf(Offset.Zero) }
+
+    Box(
+        modifier = Modifier
+            .size(142.dp)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    val center = Offset(
+                        size.width / 2f,
+                        size.height / 2f
+                    )
+                    val maxRadius = size.width * 0.29f
+
+                    fun update(position: Offset) {
+                        val dx = position.x - center.x
+                        val dy = position.y - center.y
+                        val distance = sqrt(dx * dx + dy * dy)
+                            .coerceAtLeast(1f)
+                        val scale = minOf(1f, maxRadius / distance)
+
+                        val limitedX = dx * scale
+                        val limitedY = dy * scale
+
+                        knob = Offset(limitedX, limitedY)
+
+                        onDirection(4, dy < -size.height * 0.13f)
+                        onDirection(5, dy > size.height * 0.13f)
+                        onDirection(6, dx < -size.width * 0.13f)
+                        onDirection(7, dx > size.width * 0.13f)
+                    }
+
+                    try {
+                        update(down.position)
+
+                        var keepGoing = true
+                        while (keepGoing) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull {
+                                it.id == down.id
+                            }
+
+                            if (change == null || !change.pressed) {
+                                keepGoing = false
+                            } else {
+                                update(change.position)
+                                change.consume()
+                            }
+                        }
+                    } finally {
+                        knob = Offset.Zero
+                        onDirection(4, false)
+                        onDirection(5, false)
+                        onDirection(6, false)
+                        onDirection(7, false)
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val center = Offset(size.width / 2f, size.height / 2f)
+
+            drawCircle(
+                color = Color.Black.copy(alpha = 0.38f),
+                radius = size.minDimension * 0.47f,
+                center = center
+            )
+
+            drawCircle(
+                color = Blue.copy(alpha = 0.65f),
+                radius = size.minDimension * 0.47f,
+                center = center,
+                style = Stroke(width = 3.dp.toPx())
+            )
+
+            drawCircle(
+                color = Color.White.copy(alpha = 0.10f),
+                radius = size.minDimension * 0.31f,
+                center = center,
+                style = Stroke(width = 2.dp.toPx())
+            )
+
+            drawCircle(
+                color = LightBlue.copy(alpha = 0.8f),
+                radius = size.minDimension * 0.22f,
+                center = center + knob
+            )
+
+            drawCircle(
+                color = Color.White.copy(alpha = 0.3f),
+                radius = size.minDimension * 0.22f,
+                center = center + knob,
+                style = Stroke(width = 2.dp.toPx())
+            )
+        }
+    }
+}
+
+// BOTONES TRANSPARENTES
+
+@Composable
+fun GameButton(
     label: String,
-    buttonId: Int?,
-    transparent: Boolean = false,
+    buttonId: Int,
     onPressed: (Boolean) -> Unit
 ) {
     val buttonColor = when (label) {
-        "A" -> Color(0xFF168BFF)
-        "B" -> Color(0xFFE52D45)
-        "X" -> Color(0xFF55C7FF)
+        "A" -> Blue
+        "B" -> Red
+        "X" -> LightBlue
         "Y" -> Color.White
         else -> Color(0xFF9FB8D8)
     }
 
     Surface(
-        color = if (transparent) {
-            buttonColor.copy(alpha = 0.22f)
-        } else if (label in listOf("A", "B", "X", "Y")) {
-            buttonColor
-        } else {
-            Color(0xFF343B4B)
-        },
-        shape = RoundedCornerShape(13.dp),
+        color = buttonColor.copy(alpha = 0.24f),
+        shape = if (label.length == 1) CircleShape else RoundedCornerShape(20.dp),
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            buttonColor.copy(alpha = if (transparent) 0.65f else 1f)
+            buttonColor.copy(alpha = 0.8f)
         ),
         modifier = Modifier
-            .padding(3.dp)
+            .padding(4.dp)
             .size(
-                width = if (label.length > 1) 68.dp else 46.dp,
-                height = if (label.length > 1) 38.dp else 46.dp
+                width = if (label.length > 1) 68.dp else 48.dp,
+                height = if (label.length > 1) 36.dp else 48.dp
             )
             .pointerInput(buttonId) {
-                detectTapGestures(
-                    onPress = {
-                        if (buttonId != null) {
-                            onPressed(true)
-                            try {
-                                tryAwaitRelease()
-                            } finally {
-                                onPressed(false)
-                            }
-                        }
+                awaitEachGesture {
+                    awaitFirstDown()
+                    onPressed(true)
+                    try {
+                        do {
+                            val event = awaitPointerEvent()
+                        } while (event.changes.any { it.pressed })
+                    } finally {
+                        onPressed(false)
                     }
-                )
+                }
             }
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
                 label,
-                color = if (transparent) Color.White else Ink,
+                color = Color.White,
                 fontWeight = FontWeight.Black,
                 fontSize = if (label.length > 1) 10.sp else 17.sp
             )
@@ -705,139 +827,95 @@ fun Pad(
     }
 }
 
-// PERSONAJES PIXELADOS
-
-@Composable
-fun PixelSprite(
-    pattern: List<String>,
-    palette: Map<Char, Color>,
-    modifier: Modifier = Modifier
-) {
-    Canvas(modifier = modifier) {
-        val columns = pattern.first().length
-        val rows = pattern.size
-        val cell = minOf(
-            size.width / columns,
-            size.height / rows
-        )
-
-        val startX = (size.width - columns * cell) / 2
-        val startY = (size.height - rows * cell) / 2
-
-        pattern.forEachIndexed { y, line ->
-            line.forEachIndexed { x, pixel ->
-                val color = palette[pixel]
-
-                if (color != null) {
-                    drawRect(
-                        color = color,
-                        topLeft = Offset(
-                            startX + x * cell,
-                            startY + y * cell
-                        ),
-                        size = Size(cell, cell)
-                    )
-                }
-            }
-        }
-    }
-}
+// CABECERA RETROBOX
 
 @Composable
 fun ArcadeHero() {
-    val redHero = listOf(
-        "....RRRR....",
-        "...RRRRRR...",
-        "...SSSSSS...",
-        "..SSSSSSSS..",
-        "..BBBBBBBB..",
-        "...BWWWWB...",
-        "...BBBBBB...",
-        "....B..B....",
-        "...BB..BB...",
-        "...BB..BB...",
-        "..BBB..BBB..",
-        "............"
-    )
-
-    val greenAlien = listOf(
-        "...GG..GG...",
-        "..GGGGGGGG..",
-        ".GGGGGGGGGG.",
-        ".GGWWGGWWGG.",
-        ".GGGGGGGGGG.",
-        "..GGGYYGGG..",
-        "...GGGGGG...",
-        "..GG.GG.GG..",
-        ".GGG.GG.GGG.",
-        ".GGG....GGG.",
-        "..GG....GG..",
-        "............"
-    )
-
-    val redPalette = mapOf(
-        'R' to Color(0xFFE84A4A),
-        'S' to Color(0xFFFFC66D),
-        'B' to Color(0xFF4169E1),
-        'W' to Color.White
-    )
-
-    val alienPalette = mapOf(
-        'G' to Color(0xFF65E572),
-        'W' to Color.White,
-        'Y' to Color(0xFFFFD84D)
-    )
-
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF101722)
+            containerColor = Color(0xDD080D16)
         )
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            PixelSprite(
-                redHero,
-                redPalette,
-                Modifier.size(65.dp)
-            )
+        Box {
+            Canvas(Modifier.matchParentSize()) {
+                drawLine(
+                    Blue,
+                    Offset(0f, size.height),
+                    Offset(size.width * 0.45f, 0f),
+                    8.dp.toPx()
+                )
+                drawLine(
+                    Color.White,
+                    Offset(size.width * 0.18f, size.height),
+                    Offset(size.width * 0.63f, 0f),
+                    8.dp.toPx()
+                )
+                drawLine(
+                    Red,
+                    Offset(size.width * 0.36f, size.height),
+                    Offset(size.width * 0.81f, 0f),
+                    8.dp.toPx()
+                )
+            }
 
             Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
                     "RETROBOX",
                     color = Cream,
-                    fontSize = 27.sp,
+                    fontSize = 34.sp,
                     fontWeight = FontWeight.Black
                 )
 
                 Text(
                     "M PERFORMANCE",
                     color = LightBlue,
-                    fontSize = 11.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.Black
                 )
 
                 Text(
-                    "ARCADE CLASSICS",
-                    color = Red,
+                    "THE CLASSIC ARCADE EXPERIENCE",
+                    color = Grey,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
-
-            PixelSprite(
-                greenAlien,
-                alienPalette,
-                Modifier.size(65.dp)
-            )
         }
+    }
+}
+
+@Composable
+fun PerformanceStripes() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .background(Blue)
+        )
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .background(Color.White)
+        )
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .background(Red)
+        )
     }
 }
