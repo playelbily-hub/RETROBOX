@@ -1,7 +1,9 @@
+
 #include <jni.h>
 #include <android/log.h>
 #include <libretro.h>
 
+#include <dlfcn.h>
 #include <cstdint>
 #include <cstring>
 #include <string>
@@ -13,13 +15,17 @@
 
 #define LOG_TAG "RETROBOX"
 
+enum class CoreType {
+    NONE,
+    GAMBATTE,
+    FCEUMM
+};
+
 static std::string appDirectory;
 static std::vector<uint8_t> romData;
 
 static std::vector<uint16_t> videoFrame;
 static std::mutex frameMutex;
-
-// Protege todas las llamadas al motor Libretro.
 static std::mutex coreMutex;
 
 static unsigned frameWidth = 160;
@@ -28,7 +34,30 @@ static unsigned frameHeight = 144;
 static bool initialized = false;
 static bool gameLoaded = false;
 
+static CoreType activeCore = CoreType::NONE;
+static void* fceummHandle = nullptr;
+
 static std::atomic<unsigned> buttons{0};
+
+// Funciones Libretro de FCEUmm.
+struct FceummApi {
+    decltype(&retro_set_environment) set_environment = nullptr;
+    decltype(&retro_set_video_refresh) set_video_refresh = nullptr;
+    decltype(&retro_set_audio_sample) set_audio_sample = nullptr;
+    decltype(&retro_set_audio_sample_batch) set_audio_sample_batch = nullptr;
+    decltype(&retro_set_input_poll) set_input_poll = nullptr;
+    decltype(&retro_set_input_state) set_input_state = nullptr;
+    decltype(&retro_init) init = nullptr;
+    decltype(&retro_deinit) deinit = nullptr;
+    decltype(&retro_api_version) api_version = nullptr;
+    decltype(&retro_get_system_info) get_system_info = nullptr;
+    decltype(&retro_load_game) load_game = nullptr;
+    decltype(&retro_unload_game) unload_game = nullptr;
+    decltype(&retro_run) run = nullptr;
+    decltype(&retro_set_controller_port_device) set_controller = nullptr;
+};
+
+static FceummApi nes;
 
 // AUDIO
 static void audioSample(int16_t left, int16_t right) {
@@ -140,7 +169,6 @@ static bool environmentCallback(
     void* data
 ) {
     switch (command) {
-
         case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT:
             return data &&
                 *static_cast<retro_pixel_format*>(data)
@@ -157,7 +185,6 @@ static bool environmentCallback(
             if (data) {
                 auto* log =
                     static_cast<retro_log_callback*>(data);
-
                 log->log = retroLog;
                 return true;
             }
@@ -203,6 +230,164 @@ static bool environmentCallback(
     }
 }
 
+// CONFIGURAR CALLBACKS
+static void configureCallbacks() {
+    retro_set_environment(environmentCallback);
+    retro_set_video_refresh(videoRefresh);
+    retro_set_audio_sample(audioSample);
+    retro_set_audio_sample_batch(audioBatch);
+    retro_set_input_poll(inputPoll);
+    retro_set_input_state(inputState);
+}
+
+// INICIALIZAR GAMBATTE
+static bool startGambatte() {
+    configureCallbacks();
+
+    retro_init();
+
+    retro_set_controller_port_device(
+        0,
+        RETRO_DEVICE_JOYPAD
+    );
+
+    activeCore = CoreType::GAMBATTE;
+    initialized = true;
+
+    return true;
+}
+
+// CARGAR FUNCIONES DE FCEUMM
+static bool loadFceummLibrary() {
+    if (fceummHandle) {
+        return true;
+    }
+
+    fceummHandle = dlopen(
+        "libfceumm_core.so",
+        RTLD_NOW | RTLD_LOCAL
+    );
+
+    if (!fceummHandle) {
+        __android_log_print(
+            ANDROID_LOG_ERROR,
+            LOG_TAG,
+            "No se pudo cargar FCEUmm: %s",
+            dlerror()
+        );
+        return false;
+    }
+
+#define LOAD_FCEUMM_FUNCTION(member, symbol) \
+    nes.member = reinterpret_cast<decltype(nes.member)>( \
+        dlsym(fceummHandle, symbol) \
+    ); \
+    if (!nes.member) { \
+        __android_log_print( \
+            ANDROID_LOG_ERROR, LOG_TAG, \
+            "Falta símbolo FCEUmm: %s", symbol \
+        ); \
+        dlclose(fceummHandle); \
+        fceummHandle = nullptr; \
+        nes = {}; \
+        return false; \
+    }
+
+    LOAD_FCEUMM_FUNCTION(set_environment, "retro_set_environment")
+    LOAD_FCEUMM_FUNCTION(set_video_refresh, "retro_set_video_refresh")
+    LOAD_FCEUMM_FUNCTION(set_audio_sample, "retro_set_audio_sample")
+    LOAD_FCEUMM_FUNCTION(set_audio_sample_batch, "retro_set_audio_sample_batch")
+    LOAD_FCEUMM_FUNCTION(set_input_poll, "retro_set_input_poll")
+    LOAD_FCEUMM_FUNCTION(set_input_state, "retro_set_input_state")
+    LOAD_FCEUMM_FUNCTION(init, "retro_init")
+    LOAD_FCEUMM_FUNCTION(deinit, "retro_deinit")
+    LOAD_FCEUMM_FUNCTION(api_version, "retro_api_version")
+    LOAD_FCEUMM_FUNCTION(get_system_info, "retro_get_system_info")
+    LOAD_FCEUMM_FUNCTION(load_game, "retro_load_game")
+    LOAD_FCEUMM_FUNCTION(unload_game, "retro_unload_game")
+    LOAD_FCEUMM_FUNCTION(run, "retro_run")
+    LOAD_FCEUMM_FUNCTION(set_controller, "retro_set_controller_port_device")
+
+#undef LOAD_FCEUMM_FUNCTION
+
+    return true;
+}
+
+// DETECTAR ROM NES
+static bool isNesRom(const uint8_t* data, size_t size) {
+    return data &&
+        size >= 4 &&
+        data[0] == 'N' &&
+        data[1] == 'E' &&
+        data[2] == 'S' &&
+        data[3] == 0x1A;
+}
+
+// CERRAR MOTOR ACTUAL
+static void stopActiveCore() {
+    if (gameLoaded) {
+        if (activeCore == CoreType::FCEUMM) {
+            nes.unload_game();
+        } else if (activeCore == CoreType::GAMBATTE) {
+            retro_unload_game();
+        }
+
+        gameLoaded = false;
+    }
+
+    if (activeCore == CoreType::FCEUMM && fceummHandle) {
+        nes.deinit();
+        dlclose(fceummHandle);
+        fceummHandle = nullptr;
+        nes = {};
+    } else if (activeCore == CoreType::GAMBATTE) {
+        retro_deinit();
+    }
+
+    activeCore = CoreType::NONE;
+    initialized = false;
+}
+
+// CAMBIAR DE MOTOR
+static bool selectCore(CoreType requested) {
+    if (activeCore == requested && initialized) {
+        return true;
+    }
+
+    stopActiveCore();
+
+    if (requested == CoreType::GAMBATTE) {
+        return startGambatte();
+    }
+
+    if (requested == CoreType::FCEUMM) {
+        if (!loadFceummLibrary()) {
+            return false;
+        }
+
+        nes.set_environment(environmentCallback);
+        nes.set_video_refresh(videoRefresh);
+        nes.set_audio_sample(audioSample);
+        nes.set_audio_sample_batch(audioBatch);
+        nes.set_input_poll(inputPoll);
+        nes.set_input_state(inputState);
+
+        nes.init();
+
+        nes.set_controller(
+            0,
+            RETRO_DEVICE_JOYPAD
+        );
+
+        activeCore = CoreType::FCEUMM;
+        initialized = true;
+
+        return true;
+    }
+
+    return false;
+}
+
 // INICIALIZAR MOTOR
 extern "C"
 JNIEXPORT jboolean JNICALL
@@ -211,7 +396,7 @@ Java_com_retrobox_app_MainActivity_nativeInit(
     jobject,
     jstring directory
 ) {
-    std::lock_guard<std::mutex> coreLock(coreMutex);
+    std::lock_guard<std::mutex> lock(coreMutex);
 
     if (initialized) {
         return JNI_TRUE;
@@ -229,26 +414,9 @@ Java_com_retrobox_app_MainActivity_nativeInit(
     }
 
     appDirectory = path;
-
     env->ReleaseStringUTFChars(directory, path);
 
-    retro_set_environment(environmentCallback);
-    retro_set_video_refresh(videoRefresh);
-    retro_set_audio_sample(audioSample);
-    retro_set_audio_sample_batch(audioBatch);
-    retro_set_input_poll(inputPoll);
-    retro_set_input_state(inputState);
-
-    retro_init();
-
-    retro_set_controller_port_device(
-        0,
-        RETRO_DEVICE_JOYPAD
-    );
-
-    initialized = true;
-
-    return JNI_TRUE;
+    return startGambatte() ? JNI_TRUE : JNI_FALSE;
 }
 
 // CARGAR ROM
@@ -259,18 +427,11 @@ Java_com_retrobox_app_MainActivity_nativeLoadGame(
     jobject,
     jbyteArray rom
 ) {
-    std::lock_guard<std::mutex> coreLock(coreMutex);
+    std::lock_guard<std::mutex> lock(coreMutex);
 
-    if (!initialized || !rom) {
+    if (!rom) {
         return JNI_FALSE;
     }
-
-    if (gameLoaded) {
-        retro_unload_game();
-        gameLoaded = false;
-    }
-
-    romData.clear();
 
     jsize length = env->GetArrayLength(rom);
 
@@ -293,26 +454,45 @@ Java_com_retrobox_app_MainActivity_nativeLoadGame(
         return JNI_FALSE;
     }
 
-    retro_game_info game = {};
+    CoreType requested = isNesRom(
+        romData.data(),
+        romData.size()
+    ) ? CoreType::FCEUMM : CoreType::GAMBATTE;
 
+    if (!selectCore(requested)) {
+        romData.clear();
+        return JNI_FALSE;
+    }
+
+    retro_game_info game = {};
     game.path = nullptr;
     game.data = romData.data();
     game.size = romData.size();
     game.meta = nullptr;
 
     retro_system_info systemInfo = {};
-    retro_get_system_info(&systemInfo);
+
+    if (activeCore == CoreType::FCEUMM) {
+        nes.get_system_info(&systemInfo);
+    } else {
+        retro_get_system_info(&systemInfo);
+    }
 
     if (systemInfo.need_fullpath) {
         romData.clear();
         return JNI_FALSE;
     }
 
-    bool success = retro_load_game(&game);
+    bool success = false;
+
+    if (activeCore == CoreType::FCEUMM) {
+        success = nes.load_game(&game);
+    } else {
+        success = retro_load_game(&game);
+    }
 
     {
         std::lock_guard<std::mutex> frameLock(frameMutex);
-
         videoFrame.clear();
         frameWidth = 160;
         frameHeight = 144;
@@ -320,11 +500,11 @@ Java_com_retrobox_app_MainActivity_nativeLoadGame(
 
     if (success) {
         gameLoaded = true;
+        buttons.store(0);
         return JNI_TRUE;
     }
 
     romData.clear();
-
     return JNI_FALSE;
 }
 
@@ -335,13 +515,17 @@ Java_com_retrobox_app_MainActivity_nativeRunFrame(
     JNIEnv* env,
     jobject
 ) {
-    std::lock_guard<std::mutex> coreLock(coreMutex);
+    std::lock_guard<std::mutex> lock(coreMutex);
 
     if (!initialized || !gameLoaded) {
         return env->NewShortArray(0);
     }
 
-    retro_run();
+    if (activeCore == CoreType::FCEUMM) {
+        nes.run();
+    } else {
+        retro_run();
+    }
 
     std::lock_guard<std::mutex> frameLock(frameMutex);
 
@@ -382,7 +566,6 @@ Java_com_retrobox_app_MainActivity_nativeGetVideoWidth(
     jobject
 ) {
     std::lock_guard<std::mutex> lock(frameMutex);
-
     return static_cast<jint>(frameWidth);
 }
 
@@ -394,7 +577,6 @@ Java_com_retrobox_app_MainActivity_nativeGetVideoHeight(
     jobject
 ) {
     std::lock_guard<std::mutex> lock(frameMutex);
-
     return static_cast<jint>(frameHeight);
 }
 
@@ -427,24 +609,15 @@ Java_com_retrobox_app_MainActivity_nativeUnload(
     JNIEnv*,
     jobject
 ) {
-    std::lock_guard<std::mutex> coreLock(coreMutex);
+    std::lock_guard<std::mutex> lock(coreMutex);
 
-    if (initialized) {
-        if (gameLoaded) {
-            retro_unload_game();
-            gameLoaded = false;
-        }
-
-        retro_deinit();
-        initialized = false;
-    }
+    stopActiveCore();
 
     romData.clear();
     appDirectory.clear();
 
     {
         std::lock_guard<std::mutex> frameLock(frameMutex);
-
         videoFrame.clear();
         frameWidth = 160;
         frameHeight = 144;
@@ -460,9 +633,24 @@ Java_com_retrobox_app_MainActivity_getEngineStatus(
     JNIEnv* env,
     jobject
 ) {
+    std::lock_guard<std::mutex> lock(coreMutex);
+
+    unsigned version = 0;
+
+    if (activeCore == CoreType::FCEUMM && nes.api_version) {
+        version = nes.api_version();
+    } else {
+        version = retro_api_version();
+    }
+
+    std::string name =
+        activeCore == CoreType::FCEUMM
+        ? "FCEUmm"
+        : "Gambatte";
+
     std::string status =
-        "RETROBOX Gambatte API v" +
-        std::to_string(retro_api_version());
+        "RETROBOX " + name +
+        " API v" + std::to_string(version);
 
     return env->NewStringUTF(status.c_str());
 }
