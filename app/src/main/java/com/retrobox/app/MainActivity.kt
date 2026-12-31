@@ -33,8 +33,11 @@ class MainActivity : ComponentActivity() {private fun openTestGame() {
             "com.retroarch.browser.retroactivity.RetroActivityFuture"
         )
         putExtra(
-            "ROM",
-            "/storage/emulated/0/ROMs/SuperMarioBrosMini.gb"
+    "ROM",
+    "/storage/emulated/0/ROMs/SuperMarioBrosMini.gb"
+)
+putExtra("CONFIGFILE", "")
+putExtra("LIBRETRO", "")
         )
     }
 
