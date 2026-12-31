@@ -24,6 +24,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -182,67 +183,92 @@ class MainActivity : ComponentActivity() {
                 mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
             }
 
+            var frameVersion by remember {
+                mutableStateOf(0)
+            }
+
             val scope = rememberCoroutineScope()
 
             val currentGame = importedGames.firstOrNull {
                 it.uri.toString() == selectedGame
             }
 
-            
-LaunchedEffect(isPlaying) {
-    val frameInterval = 16_666_667L
-    var lastFrameTime = 0L
+            // MOTOR DE IMAGEN OPTIMIZADO
+            // Reutiliza el Bitmap para reducir asignaciones de memoria.
 
-    while (isPlaying) {
-        try {
-            val frameTime = withFrameNanos { it }
+            LaunchedEffect(isPlaying) {
+                val frameInterval = 16_666_667L
+                var lastFrameTime = 0L
 
-            if (lastFrameTime == 0L) {
-                lastFrameTime = frameTime - frameInterval
-            }
+                var frameBitmap: Bitmap? = null
+                var frameImage: androidx.compose.ui.graphics.ImageBitmap? = null
 
-            val elapsed = frameTime - lastFrameTime
+                while (isPlaying) {
+                    try {
+                        val frameTime = withFrameNanos { it }
 
-            if (elapsed >= frameInterval) {
-                lastFrameTime = frameTime -
-                    (elapsed % frameInterval)
+                        if (lastFrameTime == 0L) {
+                            lastFrameTime = frameTime - frameInterval
+                        }
 
-                val frame = withContext(Dispatchers.Default) {
-                    val pixels = nativeRunFrame()
-                    val width = nativeGetVideoWidth()
-                    val height = nativeGetVideoHeight()
-                    Triple(pixels, width, height)
+                        val elapsed = frameTime - lastFrameTime
+
+                        if (elapsed >= frameInterval) {
+                            lastFrameTime = frameTime -
+                                (elapsed % frameInterval)
+
+                            val image = withContext(Dispatchers.Default) {
+                                val pixels = nativeRunFrame()
+                                val width = nativeGetVideoWidth()
+                                val height = nativeGetVideoHeight()
+
+                                if (
+                                    pixels.isEmpty() ||
+                                    width <= 0 ||
+                                    height <= 0 ||
+                                    pixels.size != width * height
+                                ) {
+                                    null
+                                } else {
+                                    var bitmap = frameBitmap
+
+                                    if (
+                                        bitmap == null ||
+                                        bitmap.width != width ||
+                                        bitmap.height != height
+                                    ) {
+                                        bitmap = Bitmap.createBitmap(
+                                            width,
+                                            height,
+                                            Bitmap.Config.RGB_565
+                                        )
+
+                                        frameBitmap = bitmap
+                                        frameImage = bitmap.asImageBitmap()
+                                    }
+
+                                    bitmap!!.copyPixelsFromBuffer(
+                                        ShortBuffer.wrap(pixels)
+                                    )
+
+                                    frameImage
+                                }
+                            }
+
+                            if (image != null) {
+                                if (screenImage !== image) {
+                                    screenImage = image
+                                }
+
+                                frameVersion++
+                            }
+                        }
+                    } catch (_: Exception) {
+                        gameStatus = "Error al ejecutar el juego"
+                        isPlaying = false
+                    }
                 }
-
-                val pixels = frame.first
-                val width = frame.second
-                val height = frame.third
-
-                if (
-                    pixels.isNotEmpty() &&
-                    width > 0 &&
-                    height > 0 &&
-                    pixels.size == width * height
-                ) {
-                    val bitmap = Bitmap.createBitmap(
-                        width,
-                        height,
-                        Bitmap.Config.RGB_565
-                    )
-
-                    bitmap.copyPixelsFromBuffer(
-                        ShortBuffer.wrap(pixels)
-                    )
-
-                    screenImage = bitmap.asImageBitmap()
-                }
             }
-        } catch (_: Exception) {
-            gameStatus = "Error al ejecutar el juego"
-            isPlaying = false
-        }
-    }
-}
 
             MaterialTheme(
                 colorScheme = darkColorScheme(
@@ -261,7 +287,12 @@ LaunchedEffect(isPlaying) {
                             Image(
                                 bitmap = screenImage!!,
                                 contentDescription = "Juego en ejecución",
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .drawWithContent {
+                                        frameVersion
+                                        drawContent()
+                                    },
                                 contentScale = ContentScale.Fit
                             )
                         }
@@ -323,27 +354,33 @@ LaunchedEffect(isPlaying) {
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.Bottom
                         ) {
-                            // JOYSTICK CIRCULAR DE 8 DIRECCIONES
                             Joystick(
                                 onDirection = { button, pressed ->
                                     nativeSetButton(button, pressed)
                                 }
                             )
 
-                            // BOTONES DE ACCIÓN
                             Row(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                GameButton("Y", 1) { nativeSetButton(1, it) }
+                                GameButton("Y", 1) {
+                                    nativeSetButton(1, it)
+                                }
 
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    GameButton("X", 9) { nativeSetButton(9, it) }
-                                    GameButton("B", 0) { nativeSetButton(0, it) }
+                                    GameButton("X", 9) {
+                                        nativeSetButton(9, it)
+                                    }
+                                    GameButton("B", 0) {
+                                        nativeSetButton(0, it)
+                                    }
                                 }
 
-                                GameButton("A", 8) { nativeSetButton(8, it) }
+                                GameButton("A", 8) {
+                                    nativeSetButton(8, it)
+                                }
                             }
                         }
 
@@ -622,7 +659,6 @@ fun RacingBackdrop() {
             x += step
         }
 
-        // Silueta decorativa de un coche deportivo
         val carY = size.height * 0.22f
         val carWidth = size.width * 0.78f
         val carX = size.width * 0.11f
@@ -822,8 +858,8 @@ fun GameButton(
                     onPressed(true)
                     try {
                         do {
-                            val event = awaitPointerEvent()
-                        } while (event.changes.any { it.pressed })
+                            awaitPointerEvent()
+                        } while (currentEvent.changes.any { it.pressed })
                     } finally {
                         onPressed(false)
                     }
