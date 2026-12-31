@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,11 +37,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.nio.ShortBuffer
 
-private val Ink = Color(0xFF171A24)
-private val Panel = Color(0xFF252A38)
-private val Cream = Color(0xFFF4EBD0)
-private val Mint = Color(0xFF9FE3B2)
-private val Amber = Color(0xFFFFC66D)
+private val Ink = Color(0xFF080B12)
+private val Panel = Color(0xFF151C29)
+private val Cream = Color(0xFFF4F7FF)
+private val Blue = Color(0xFF168BFF)
+private val LightBlue = Color(0xFF55C7FF)
+private val Red = Color(0xFFE52D45)
+private val Grey = Color(0xFF8995A8)
 
 data class GameFile(
     val uri: Uri,
@@ -65,6 +68,20 @@ class MainActivity : ComponentActivity() {
 
     private val importedGames = mutableStateListOf<GameFile>()
 
+    private fun setGameImmersive(enabled: Boolean) {
+        window.decorView.systemUiVisibility =
+            if (enabled) {
+                (View.SYSTEM_UI_FLAG_FULLSCREEN
+                    or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
+            } else {
+                View.SYSTEM_UI_FLAG_VISIBLE
+            }
+    }
+
     private val picker = registerForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
@@ -81,7 +98,6 @@ class MainActivity : ComponentActivity() {
                 importedGames.add(GameFile(uri, getGameName(uri)))
             }
         }
-
         saveGames()
     }
 
@@ -134,7 +150,6 @@ class MainActivity : ComponentActivity() {
             try {
                 val uri = Uri.parse(savedUri)
                 contentResolver.openFileDescriptor(uri, "r")?.close()
-
                 importedGames.add(
                     GameFile(uri, getGameName(uri))
                 )
@@ -175,6 +190,7 @@ class MainActivity : ComponentActivity() {
                 it.uri.toString() == selectedGame
             }
 
+            // MOTOR DE EMULACIÓN
             LaunchedEffect(isPlaying) {
                 while (isPlaying) {
                     try {
@@ -220,334 +236,448 @@ class MainActivity : ComponentActivity() {
                 colorScheme = darkColorScheme(
                     background = Ink,
                     surface = Panel,
-                    primary = Mint
+                    primary = Blue
                 )
             ) {
-                Column(
-                    Modifier
-                        .fillMaxSize()
-                        .background(Ink)
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
+                if (isPlaying) {
 
-                    // NUEVO DISEÑO ARCADE
-                    ArcadeHero()
-
-                    // PANTALLA DEL JUEGO
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(190.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = Color.Black
-                        ),
-                        shape = RoundedCornerShape(14.dp)
+                    // PANTALLA DE JUEGO A PANTALLA COMPLETA
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(Color.Black)
                     ) {
-                        Box(
-                            Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (screenImage != null) {
-                                Image(
-                                    bitmap = screenImage!!,
-                                    contentDescription = "Pantalla del juego",
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Fit
-                                )
-                            } else {
-                                Text(
-                                    "RETROBOX",
-                                    color = Mint,
-                                    fontSize = 25.sp,
-                                    fontWeight = FontWeight.Black
-                                )
-                            }
+                        if (screenImage != null) {
+                            Image(
+                                bitmap = screenImage!!,
+                                contentDescription = "Juego en ejecución",
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Fit
+                            )
                         }
-                    }
 
-                    Text(
-                        gameStatus,
-                        color = Mint,
-                        fontSize = 12.sp
-                    )
+                        // BOTÓN PARA VOLVER A LA BIBLIOTECA
+                        Surface(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(12.dp)
+                                .clickable {
+                                    isPlaying = false
+                                    setGameImmersive(false)
+                                    gameStatus = "Juego detenido"
 
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = Panel
-                        )
-                    ) {
-                        Column(Modifier.padding(14.dp)) {
-                            Text(
-                                "MI BIBLIOTECA",
-                                color = Amber,
-                                fontWeight = FontWeight.Bold
-                            )
-
-                            Text(
-                                "${importedGames.size} juegos importados",
-                                color = Cream,
-                                fontSize = 20.sp
-                            )
-
-                            Button(
-                                onClick = {
-                                    if (!isPlaying) {
-                                        picker.launch(arrayOf("*/*"))
+                                    scope.launch {
+                                        withContext(Dispatchers.Default) {
+                                            nativeUnload()
+                                        }
+                                        screenImage = null
                                     }
                                 },
-                                enabled = !isPlaying
+                            color = Color.Black.copy(alpha = 0.45f),
+                            shape = RoundedCornerShape(20.dp),
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp,
+                                Blue.copy(alpha = 0.8f)
+                            )
+                        ) {
+                            Text(
+                                "✕ SALIR",
+                                modifier = Modifier.padding(
+                                    horizontal = 16.dp,
+                                    vertical = 9.dp
+                                ),
+                                color = Cream,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp
+                            )
+                        }
+
+                        // MANDO TRANSPARENTE BMW M
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .align(Alignment.BottomCenter)
+                                .padding(
+                                    start = 12.dp,
+                                    end = 12.dp,
+                                    bottom = 16.dp
+                                ),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+
+                            // CRUCETA IZQUIERDA
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Text("IMPORTAR JUEGOS")
+                                Pad("▲", 4, true) {
+                                    nativeSetButton(4, it)
+                                }
+
+                                Row {
+                                    Pad("◀", 6, true) {
+                                        nativeSetButton(6, it)
+                                    }
+                                    Pad("●", null, true) {}
+                                    Pad("▶", 7, true) {
+                                        nativeSetButton(7, it)
+                                    }
+                                }
+
+                                Pad("▼", 5, true) {
+                                    nativeSetButton(5, it)
+                                }
+                            }
+
+                            // BOTONES DERECHOS
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Pad("Y", 1, true) {
+                                    nativeSetButton(1, it)
+                                }
+
+                                Column {
+                                    Pad("X", 9, true) {
+                                        nativeSetButton(9, it)
+                                    }
+                                    Pad("B", 0, true) {
+                                        nativeSetButton(0, it)
+                                    }
+                                }
+
+                                Pad("A", 8, true) {
+                                    nativeSetButton(8, it)
+                                }
                             }
                         }
+
+                        // SELECT Y START
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 5.dp),
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Pad("SELECT", 2, true) {
+                                nativeSetButton(2, it)
+                            }
+                            Pad("START", 3, true) {
+                                nativeSetButton(3, it)
+                            }
+                        }
+
+                        // FIRMA M PERFORMANCE
+                        Text(
+                            "RETROBOX  |  M PERFORMANCE",
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(14.dp),
+                            color = LightBlue.copy(alpha = 0.75f),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Black
+                        )
                     }
 
-                    Text(
-                        "MIS JUEGOS",
-                        color = Amber,
-                        fontWeight = FontWeight.Bold
-                    )
+                } else {
 
-                    LazyColumn(
-                        Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    // MENÚ PRINCIPAL
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .background(Ink)
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        if (importedGames.isEmpty()) {
-                            item {
+
+                        ArcadeHero()
+
+                        // PANEL DE BIBLIOTECA
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = Panel
+                            ),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Column(
+                                Modifier.padding(12.dp)
+                            ) {
                                 Text(
-                                    "Todavía no has importado juegos.",
-                                    color = Cream
+                                    "MI BIBLIOTECA",
+                                    color = LightBlue,
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 17.sp
                                 )
+
+                                Text(
+                                    "${importedGames.size} juegos importados",
+                                    color = Cream,
+                                    fontSize = 19.sp
+                                )
+
+                                Button(
+                                    onClick = {
+                                        picker.launch(arrayOf("*/*"))
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Blue
+                                    )
+                                ) {
+                                    Text(
+                                        "IMPORTAR JUEGOS",
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
 
-                        items(
-                            importedGames,
-                            key = { it.uri.toString() }
-                        ) { game ->
-                            Card(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable(enabled = !isPlaying) {
-                                        selectedGame = game.uri.toString()
-                                    },
-                                colors = CardDefaults.cardColors(
-                                    containerColor =
-                                        if (selectedGame == game.uri.toString())
-                                            Color(0xFF34483F)
-                                        else Panel
-                                )
-                            ) {
-                                Column(Modifier.padding(12.dp)) {
+                        Text(
+                            "MIS JUEGOS",
+                            color = Red,
+                            fontWeight = FontWeight.Black
+                        )
+
+                        LazyColumn(
+                            Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            if (importedGames.isEmpty()) {
+                                item {
                                     Text(
-                                        game.name,
+                                        "Todavía no has importado juegos.",
+                                        color = Grey
+                                    )
+                                }
+                            }
+
+                            items(
+                                importedGames,
+                                key = { it.uri.toString() }
+                            ) { game ->
+                                Card(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            selectedGame = game.uri.toString()
+                                        },
+                                    colors = CardDefaults.cardColors(
+                                        containerColor =
+                                            if (selectedGame == game.uri.toString())
+                                                Color(0xFF123C70)
+                                            else Panel
+                                    ),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Column(
+                                        Modifier.padding(12.dp)
+                                    ) {
+                                        Text(
+                                            game.name,
+                                            color = Cream,
+                                            fontWeight = FontWeight.Bold
+                                        )
+
+                                        Text(
+                                            if (selectedGame == game.uri.toString())
+                                                "✓ Juego seleccionado"
+                                            else
+                                                "Toca para seleccionar",
+                                            color = LightBlue,
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                }
+                            }
+
+                            item {
+                                Button(
+                                    onClick = {
+                                        val game = currentGame
+
+                                        if (game != null) {
+                                            scope.launch {
+                                                gameStatus = "Cargando juego..."
+
+                                                try {
+                                                    val rom = withContext(
+                                                        Dispatchers.IO
+                                                    ) {
+                                                        contentResolver
+                                                            .openInputStream(game.uri)
+                                                            ?.use { it.readBytes() }
+                                                    }
+
+                                                    if (rom == null || rom.isEmpty()) {
+                                                        gameStatus = "No se pudo leer la ROM"
+                                                    } else {
+                                                        val loaded = withContext(
+                                                            Dispatchers.Default
+                                                        ) {
+                                                            nativeInit(
+                                                                filesDir.absolutePath
+                                                            ) && nativeLoadGame(rom)
+                                                        }
+
+                                                        if (loaded) {
+                                                            screenImage = null
+                                                            gameStatus = "Juego iniciado"
+                                                            setGameImmersive(true)
+                                                            isPlaying = true
+                                                        } else {
+                                                            gameStatus = "No se pudo cargar la ROM"
+                                                        }
+                                                    }
+                                                } catch (_: Exception) {
+                                                    gameStatus = "Error al abrir el archivo"
+                                                }
+                                            }
+                                        }
+                                    },
+                                    enabled = currentGame != null,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Red
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        "▶  INICIAR JUEGO",
+                                        fontWeight = FontWeight.Black
+                                    )
+                                }
+                            }
+
+                            item {
+                                Text(
+                                    "ELIGE TU CONSOLA",
+                                    color = LightBlue,
+                                    fontWeight = FontWeight.Black,
+                                    modifier = Modifier.padding(vertical = 8.dp)
+                                )
+                            }
+
+                            val consoles = listOf(
+                                "Game Boy / Game Boy Color",
+                                "Super Nintendo · Próximamente",
+                                "Mega Drive · Próximamente",
+                                "Nintendo DS · Próximamente",
+                                "PlayStation 1 · Próximamente",
+                                "Arcade · Próximamente",
+                                "MAME · Próximamente",
+                                "Nintendo 64 · Próximamente"
+                            )
+
+                            items(consoles) { console ->
+                                Card(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            selected = console
+                                        },
+                                    colors = CardDefaults.cardColors(
+                                        containerColor =
+                                            if (selected == console)
+                                                Color(0xFF123C70)
+                                            else Panel
+                                    )
+                                ) {
+                                    Text(
+                                        console,
+                                        Modifier.padding(13.dp),
                                         color = Cream,
                                         fontWeight = FontWeight.Bold
                                     )
-
-                                    Text(
-                                        if (selectedGame == game.uri.toString())
-                                            "Juego seleccionado"
-                                        else
-                                            "Toca para seleccionar",
-                                        color = Mint,
-                                        fontSize = 11.sp
-                                    )
                                 }
                             }
                         }
 
-                        item {
-                            Spacer(Modifier.height(8.dp))
+                        Text(
+                            gameStatus,
+                            color = LightBlue,
+                            fontSize = 11.sp
+                        )
 
-                            Button(
-                                onClick = {
-                                    val game = currentGame
-
-                                    if (game != null && !isPlaying) {
-                                        scope.launch {
-                                            gameStatus = "Cargando juego..."
-
-                                            try {
-                                                val rom = withContext(
-                                                    Dispatchers.IO
-                                                ) {
-                                                    contentResolver
-                                                        .openInputStream(game.uri)
-                                                        ?.use { it.readBytes() }
-                                                }
-
-                                                if (rom == null || rom.isEmpty()) {
-                                                    gameStatus = "No se pudo leer la ROM"
-                                                } else {
-                                                    val loaded = withContext(
-                                                        Dispatchers.Default
-                                                    ) {
-                                                        nativeInit(
-                                                            filesDir.absolutePath
-                                                        ) && nativeLoadGame(rom)
-                                                    }
-
-                                                    if (loaded) {
-                                                        screenImage = null
-                                                        gameStatus = "Juego iniciado"
-                                                        isPlaying = true
-                                                    } else {
-                                                        gameStatus = "No se pudo cargar la ROM"
-                                                    }
-                                                }
-                                            } catch (_: Exception) {
-                                                gameStatus = "Error al abrir el archivo"
-                                            }
-                                        }
-                                    }
-                                },
-                                enabled = currentGame != null && !isPlaying
-                            ) {
-                                Text("INICIAR JUEGO")
-                            }
-
-                            if (isPlaying) {
-                                Button(
-                                    onClick = {
-                                        isPlaying = false
-                                        gameStatus = "Juego detenido"
-
-                                        scope.launch {
-                                            withContext(Dispatchers.Default) {
-                                                nativeUnload()
-                                            }
-                                            screenImage = null
-                                        }
-                                    }
-                                ) {
-                                    Text("DETENER JUEGO")
-                                }
-                            }
-
-                            Spacer(Modifier.height(8.dp))
-
-                            Text(
-                                "ELIGE TU CONSOLA",
-                                color = Cream,
-                                fontWeight = FontWeight.Bold
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .height(4.dp)
+                                    .background(Blue)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .height(4.dp)
+                                    .background(Color.White)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .height(4.dp)
+                                    .background(Red)
                             )
                         }
 
-                        val consoles = listOf(
-                            "Game Boy / Game Boy Color",
-                            "Super Nintendo · Próximamente",
-                            "Mega Drive · Próximamente",
-                            "Nintendo DS · Próximamente",
-                            "PlayStation 1 · Próximamente",
-                            "Arcade · Próximamente",
-                            "MAME · Próximamente",
-                            "Nintendo 64 · Próximamente"
+                        Text(
+                            "RETROBOX · BMW M PERFORMANCE · V0.2",
+                            color = Grey,
+                            fontSize = 10.sp,
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
                         )
-
-                        items(consoles) { console ->
-                            Card(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable(enabled = !isPlaying) {
-                                        selected = console
-                                    },
-                                colors = CardDefaults.cardColors(
-                                    containerColor =
-                                        if (selected == console)
-                                            Color(0xFF34483F)
-                                        else Panel
-                                )
-                            ) {
-                                Text(
-                                    console,
-                                    Modifier.padding(16.dp),
-                                    color = Cream,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
                     }
-
-                    Text(
-                        "MANDO VIRTUAL",
-                        color = Amber,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Pad("▲", 4) { nativeSetButton(4, it) }
-
-                            Row {
-                                Pad("◀", 6) { nativeSetButton(6, it) }
-                                Pad("●", null) {}
-                                Pad("▶", 7) { nativeSetButton(7, it) }
-                            }
-
-                            Pad("▼", 5) { nativeSetButton(5, it) }
-                        }
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Pad("Y", 1) { nativeSetButton(1, it) }
-
-                            Column {
-                                Pad("X", 9) { nativeSetButton(9, it) }
-                                Pad("B", 0) { nativeSetButton(0, it) }
-                            }
-
-                            Pad("A", 8) { nativeSetButton(8, it) }
-                        }
-                    }
-
-                    Row(
-                        horizontalArrangement = Arrangement.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Pad("SELECT", 2) { nativeSetButton(2, it) }
-                        Pad("START", 3) { nativeSetButton(3, it) }
-                    }
-
-                    Text(
-                        "RETROBOX · VERSIÓN 0.1",
-                        color = Cream,
-                        fontSize = 10.sp
-                    )
                 }
             }
         }
     }
 
     override fun onDestroy() {
+        setGameImmersive(false)
         nativeUnload()
         super.onDestroy()
     }
 }
 
+// MANDO VIRTUAL TRANSPARENTE
+
 @Composable
 fun Pad(
     label: String,
     buttonId: Int?,
+    transparent: Boolean = false,
     onPressed: (Boolean) -> Unit
 ) {
+    val buttonColor = when (label) {
+        "A" -> Color(0xFF168BFF)
+        "B" -> Color(0xFFE52D45)
+        "X" -> Color(0xFF55C7FF)
+        "Y" -> Color.White
+        else -> Color(0xFF9FB8D8)
+    }
+
     Surface(
-        color = if (label in listOf("A", "B", "X", "Y"))
-            Mint else Color(0xFF343B4B),
-        shape = RoundedCornerShape(12.dp),
+        color = if (transparent) {
+            buttonColor.copy(alpha = 0.22f)
+        } else if (label in listOf("A", "B", "X", "Y")) {
+            buttonColor
+        } else {
+            Color(0xFF343B4B)
+        },
+        shape = RoundedCornerShape(13.dp),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            buttonColor.copy(alpha = if (transparent) 0.65f else 1f)
+        ),
         modifier = Modifier
             .padding(3.dp)
             .size(
-                width = if (label.length > 1) 76.dp else 42.dp,
-                height = 38.dp
+                width = if (label.length > 1) 68.dp else 46.dp,
+                height = if (label.length > 1) 38.dp else 46.dp
             )
             .pointerInput(buttonId) {
                 detectTapGestures(
@@ -567,14 +697,15 @@ fun Pad(
         Box(contentAlignment = Alignment.Center) {
             Text(
                 label,
-                color = Ink,
-                fontWeight = FontWeight.Black
+                color = if (transparent) Color.White else Ink,
+                fontWeight = FontWeight.Black,
+                fontSize = if (label.length > 1) 10.sp else 17.sp
             )
         }
     }
 }
 
-// PERSONAJES PIXELADOS ORIGINALES
+// PERSONAJES PIXELADOS
 
 @Composable
 fun PixelSprite(
@@ -659,22 +790,22 @@ fun ArcadeHero() {
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF111827)
+            containerColor = Color(0xFF101722)
         )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             PixelSprite(
                 redHero,
                 redPalette,
-                Modifier.size(76.dp)
+                Modifier.size(65.dp)
             )
 
             Column(
@@ -682,29 +813,30 @@ fun ArcadeHero() {
             ) {
                 Text(
                     "RETROBOX",
-                    color = Mint,
-                    fontSize = 25.sp,
+                    color = Cream,
+                    fontSize = 27.sp,
+                    fontWeight = FontWeight.Black
+                )
+
+                Text(
+                    "M PERFORMANCE",
+                    color = LightBlue,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Black
                 )
 
                 Text(
                     "ARCADE CLASSICS",
-                    color = Amber,
-                    fontSize = 10.sp,
+                    color = Red,
+                    fontSize = 9.sp,
                     fontWeight = FontWeight.Bold
-                )
-
-                Text(
-                    "PRESS START",
-                    color = Cream,
-                    fontSize = 9.sp
                 )
             }
 
             PixelSprite(
                 greenAlien,
                 alienPalette,
-                Modifier.size(76.dp)
+                Modifier.size(65.dp)
             )
         }
     }
