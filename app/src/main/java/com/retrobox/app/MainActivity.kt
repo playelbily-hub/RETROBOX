@@ -1,4 +1,3 @@
-
 package com.retrobox.app
 
 import android.net.Uri
@@ -44,6 +43,8 @@ class MainActivity : ComponentActivity() {
     private external fun nativeInit(directory: String): Boolean
     private external fun nativeLoadGame(rom: ByteArray): Boolean
     private external fun nativeRunFrame(): ShortArray
+    private external fun nativeGetVideoWidth(): Int
+    private external fun nativeGetVideoHeight(): Int
     private external fun nativeSetButton(button: Int, pressed: Boolean)
     private external fun nativeUnload()
 
