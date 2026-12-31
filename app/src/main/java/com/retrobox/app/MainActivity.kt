@@ -1,3 +1,4 @@
+
 package com.retrobox.app
 
 import android.content.Intent
@@ -26,31 +27,34 @@ private val Cream = Color(0xFFF4EBD0)
 private val Mint = Color(0xFF9FE3B2)
 private val Amber = Color(0xFFFFC66D)
 
-private fun openTestGame() {
-    val intent = Intent().apply {
-        setClassName(
-            "com.retroarch",
-            "com.retroarch.browser.retroactivity.RetroActivityFuture"
-        )
+class MainActivity : ComponentActivity() {
 
-        putExtra(
-            "ROM",
-            "/storage/emulated/0/ROMs/SuperMarioBrosMini.gb"
-        )
-        putExtra("CONFIGFILE", "")
-        putExtra("LIBRETRO", "")
+    private fun openTestGame() {
+        val intent = Intent().apply {
+            setClassName(
+                "com.retroarch",
+                "com.retroarch.browser.retroactivity.RetroActivityFuture"
+            )
+
+            putExtra(
+                "ROM",
+                "/storage/emulated/0/ROMs/SuperMarioBrosMini.gb"
+            )
+            putExtra("CONFIGFILE", "")
+            putExtra("LIBRETRO", "")
+        }
+
+        try {
+            startActivity(intent)
+        } catch (e: android.content.ActivityNotFoundException) {
+            android.widget.Toast.makeText(
+                this,
+                "No se ha encontrado RetroArch",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
-    try {
-        startActivity(intent)
-    } catch (e: android.content.ActivityNotFoundException) {
-        android.widget.Toast.makeText(
-            this,
-            "No se ha encontrado RetroArch",
-            android.widget.Toast.LENGTH_LONG
-        ).show()
-    }
-}
     private val picker = registerForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
@@ -65,48 +69,78 @@ private fun openTestGame() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            var selected by remember { mutableStateOf("Game Boy / GBA") }
-            var count by remember { mutableIntStateOf(0) }
 
-            MaterialTheme(colorScheme = darkColorScheme(
-                background = Ink,
-                surface = Panel,
-                primary = Mint
-            )) {
+        setContent {
+            var selected by remember {
+                mutableStateOf("Game Boy / GBA")
+            }
+            var count by remember {
+                mutableIntStateOf(0)
+            }
+
+            MaterialTheme(
+                colorScheme = darkColorScheme(
+                    background = Ink,
+                    surface = Panel,
+                    primary = Mint
+                )
+            ) {
                 Column(
                     Modifier.fillMaxSize()
                         .background(Ink)
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("RETROBOX", color = Mint,
+                    Text(
+                        "RETROBOX",
+                        color = Mint,
                         fontSize = 30.sp,
-                        fontWeight = FontWeight.Black)
-                    Text("TU ARCADE DE BOLSILLO",
-                        color = Cream, fontSize = 11.sp)
+                        fontWeight = FontWeight.Black
+                    )
 
-                    Card(colors = CardDefaults.cardColors(
-                        containerColor = Panel
-                    )) {
+                    Text(
+                        "TU ARCADE DE BOLSILLO",
+                        color = Cream,
+                        fontSize = 11.sp
+                    )
+
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = Panel
+                        )
+                    ) {
                         Column(Modifier.padding(14.dp)) {
-                            Text("MI BIBLIOTECA",
-                                color = Amber, fontWeight = FontWeight.Bold)
-                            Text("$count archivos importados",
-                                color = Cream, fontSize = 20.sp)
+                            Text(
+                                "MI BIBLIOTECA",
+                                color = Amber,
+                                fontWeight = FontWeight.Bold
+                            )
+
+                            Text(
+                                "$count archivos importados",
+                                color = Cream,
+                                fontSize = 20.sp
+                            )
+
                             Button(onClick = {
                                 picker.launch(arrayOf("*/*"))
                             }) {
                                 Text("IMPORTAR JUEGOS")
                             }
-                        }
-                    }       
-                            Button(onClick = { openTestGame() }) {
-Text("PROBAR JUEGO")
-}
 
-                    Text("ELIGE TU CONSOLA",
-                        color = Cream, fontWeight = FontWeight.Bold)
+                            Button(onClick = {
+                                openTestGame()
+                            }) {
+                                Text("PROBAR JUEGO")
+                            }
+                        }
+                    }
+
+                    Text(
+                        "ELIGE TU CONSOLA",
+                        color = Cream,
+                        fontWeight = FontWeight.Bold
+                    )
 
                     val consoles = listOf(
                         "Game Boy / GBA",
@@ -130,9 +164,9 @@ Text("PROBAR JUEGO")
                                 },
                                 colors = CardDefaults.cardColors(
                                     containerColor =
-                                    if (selected == console)
-                                        Color(0xFF34483F)
-                                    else Panel
+                                        if (selected == console)
+                                            Color(0xFF34483F)
+                                        else Panel
                                 )
                             ) {
                                 Text(
@@ -145,8 +179,11 @@ Text("PROBAR JUEGO")
                         }
                     }
 
-                    Text("MANDO VIRTUAL",
-                        color = Amber, fontWeight = FontWeight.Bold)
+                    Text(
+                        "MANDO VIRTUAL",
+                        color = Amber,
+                        fontWeight = FontWeight.Bold
+                    )
 
                     Row(
                         Modifier.fillMaxWidth(),
@@ -165,7 +202,9 @@ Text("PROBAR JUEGO")
                             Pad("▼")
                         }
 
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Pad("Y")
                             Column {
                                 Pad("X")
@@ -175,14 +214,19 @@ Text("PROBAR JUEGO")
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.Center,
-                        modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         Pad("SELECT")
                         Pad("START")
                     }
 
-                    Text("RETROBOX · VERSIÓN 0.1",
-                        color = Cream, fontSize = 10.sp)
+                    Text(
+                        "RETROBOX · VERSIÓN 0.1",
+                        color = Cream,
+                        fontSize = 10.sp
+                    )
                 }
             }
         }
@@ -201,7 +245,11 @@ fun Pad(label: String) {
         )
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Text(label, color = Ink, fontWeight = FontWeight.Black)
+            Text(
+                label,
+                color = Ink,
+                fontWeight = FontWeight.Black
+            )
         }
     }
 }
