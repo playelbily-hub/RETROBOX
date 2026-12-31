@@ -8,6 +8,7 @@ import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,6 +21,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -75,9 +78,7 @@ class MainActivity : ComponentActivity() {
             }
 
             if (importedGames.none { it.uri == uri }) {
-                importedGames.add(
-                    GameFile(uri, getGameName(uri))
-                )
+                importedGames.add(GameFile(uri, getGameName(uri)))
             }
         }
 
@@ -132,7 +133,6 @@ class MainActivity : ComponentActivity() {
         games.forEach { savedUri ->
             try {
                 val uri = Uri.parse(savedUri)
-
                 contentResolver.openFileDescriptor(uri, "r")?.close()
 
                 importedGames.add(
@@ -175,7 +175,6 @@ class MainActivity : ComponentActivity() {
                 it.uri.toString() == selectedGame
             }
 
-            // BUCLE DE EMULACIÓN
             LaunchedEffect(isPlaying) {
                 while (isPlaying) {
                     try {
@@ -183,7 +182,6 @@ class MainActivity : ComponentActivity() {
                             val pixels = nativeRunFrame()
                             val width = nativeGetVideoWidth()
                             val height = nativeGetVideoHeight()
-
                             Triple(pixels, width, height)
                         }
 
@@ -209,7 +207,6 @@ class MainActivity : ComponentActivity() {
 
                             screenImage = bitmap.asImageBitmap()
                         }
-
                     } catch (_: Exception) {
                         gameStatus = "Error al ejecutar el juego"
                         isPlaying = false
@@ -234,18 +231,8 @@ class MainActivity : ComponentActivity() {
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
 
-                    Text(
-                        "RETROBOX",
-                        color = Mint,
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.Black
-                    )
-
-                    Text(
-                        "TU ARCADE DE BOLSILLO",
-                        color = Cream,
-                        fontSize = 11.sp
-                    )
+                    // NUEVO DISEÑO ARCADE
+                    ArcadeHero()
 
                     // PANTALLA DEL JUEGO
                     Card(
@@ -582,6 +569,142 @@ fun Pad(
                 label,
                 color = Ink,
                 fontWeight = FontWeight.Black
+            )
+        }
+    }
+}
+
+// PERSONAJES PIXELADOS ORIGINALES
+
+@Composable
+fun PixelSprite(
+    pattern: List<String>,
+    palette: Map<Char, Color>,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val columns = pattern.first().length
+        val rows = pattern.size
+        val cell = minOf(
+            size.width / columns,
+            size.height / rows
+        )
+
+        val startX = (size.width - columns * cell) / 2
+        val startY = (size.height - rows * cell) / 2
+
+        pattern.forEachIndexed { y, line ->
+            line.forEachIndexed { x, pixel ->
+                val color = palette[pixel]
+
+                if (color != null) {
+                    drawRect(
+                        color = color,
+                        topLeft = Offset(
+                            startX + x * cell,
+                            startY + y * cell
+                        ),
+                        size = Size(cell, cell)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ArcadeHero() {
+    val redHero = listOf(
+        "....RRRR....",
+        "...RRRRRR...",
+        "...SSSSSS...",
+        "..SSSSSSSS..",
+        "..BBBBBBBB..",
+        "...BWWWWB...",
+        "...BBBBBB...",
+        "....B..B....",
+        "...BB..BB...",
+        "...BB..BB...",
+        "..BBB..BBB..",
+        "............"
+    )
+
+    val greenAlien = listOf(
+        "...GG..GG...",
+        "..GGGGGGGG..",
+        ".GGGGGGGGGG.",
+        ".GGWWGGWWGG.",
+        ".GGGGGGGGGG.",
+        "..GGGYYGGG..",
+        "...GGGGGG...",
+        "..GG.GG.GG..",
+        ".GGG.GG.GGG.",
+        ".GGG....GGG.",
+        "..GG....GG..",
+        "............"
+    )
+
+    val redPalette = mapOf(
+        'R' to Color(0xFFE84A4A),
+        'S' to Color(0xFFFFC66D),
+        'B' to Color(0xFF4169E1),
+        'W' to Color.White
+    )
+
+    val alienPalette = mapOf(
+        'G' to Color(0xFF65E572),
+        'W' to Color.White,
+        'Y' to Color(0xFFFFD84D)
+    )
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = Color(0xFF111827)
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            PixelSprite(
+                redHero,
+                redPalette,
+                Modifier.size(76.dp)
+            )
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    "RETROBOX",
+                    color = Mint,
+                    fontSize = 25.sp,
+                    fontWeight = FontWeight.Black
+                )
+
+                Text(
+                    "ARCADE CLASSICS",
+                    color = Amber,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Text(
+                    "PRESS START",
+                    color = Cream,
+                    fontSize = 9.sp
+                )
+            }
+
+            PixelSprite(
+                greenAlien,
+                alienPalette,
+                Modifier.size(76.dp)
             )
         }
     }
