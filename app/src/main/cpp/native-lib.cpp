@@ -1,3 +1,4 @@
+
 #include <jni.h>
 #include <android/log.h>
 #include <libretro.h>
@@ -25,7 +26,7 @@ static bool gameLoaded = false;
 
 static std::atomic<unsigned> buttons{0};
 
-// AUDIO: primera versión sin reproducción de sonido.
+// AUDIO
 static void audioSample(int16_t, int16_t) {
 }
 
@@ -177,7 +178,7 @@ static bool environmentCallback(
     }
 }
 
-// JNI: INICIALIZAR MOTOR
+// INICIALIZAR MOTOR
 extern "C"
 JNIEXPORT jboolean JNICALL
 Java_com_retrobox_app_MainActivity_nativeInit(
@@ -218,7 +219,7 @@ Java_com_retrobox_app_MainActivity_nativeInit(
     return JNI_TRUE;
 }
 
-// JNI: CARGAR ROM
+// CARGAR ROM
 extern "C"
 JNIEXPORT jboolean JNICALL
 Java_com_retrobox_app_MainActivity_nativeLoadGame(
@@ -267,6 +268,7 @@ Java_com_retrobox_app_MainActivity_nativeLoadGame(
     retro_get_system_info(&systemInfo);
 
     if (systemInfo.need_fullpath) {
+        romData.clear();
         return JNI_FALSE;
     }
 
@@ -277,12 +279,16 @@ Java_com_retrobox_app_MainActivity_nativeLoadGame(
 
         std::lock_guard<std::mutex> lock(frameMutex);
         videoFrame.clear();
+        frameWidth = 160;
+        frameHeight = 144;
+    } else {
+        romData.clear();
     }
 
     return success ? JNI_TRUE : JNI_FALSE;
 }
 
-// JNI: EJECUTAR UN FOTOGRAMA
+// EJECUTAR FOTOGRAMA
 extern "C"
 JNIEXPORT jshortArray JNICALL
 Java_com_retrobox_app_MainActivity_nativeRunFrame(
@@ -320,7 +326,29 @@ Java_com_retrobox_app_MainActivity_nativeRunFrame(
     return result;
 }
 
-// JNI: BOTONES
+// OBTENER ANCHURA DE IMAGEN
+extern "C"
+JNIEXPORT jint JNICALL
+Java_com_retrobox_app_MainActivity_nativeGetVideoWidth(
+    JNIEnv*,
+    jobject
+) {
+    std::lock_guard<std::mutex> lock(frameMutex);
+    return static_cast<jint>(frameWidth);
+}
+
+// OBTENER ALTURA DE IMAGEN
+extern "C"
+JNIEXPORT jint JNICALL
+Java_com_retrobox_app_MainActivity_nativeGetVideoHeight(
+    JNIEnv*,
+    jobject
+) {
+    std::lock_guard<std::mutex> lock(frameMutex);
+    return static_cast<jint>(frameHeight);
+}
+
+// BOTONES
 extern "C"
 JNIEXPORT void JNICALL
 Java_com_retrobox_app_MainActivity_nativeSetButton(
@@ -342,7 +370,7 @@ Java_com_retrobox_app_MainActivity_nativeSetButton(
     }
 }
 
-// JNI: CERRAR JUEGO
+// CERRAR JUEGO Y MOTOR
 extern "C"
 JNIEXPORT void JNICALL
 Java_com_retrobox_app_MainActivity_nativeUnload(
@@ -364,6 +392,8 @@ Java_com_retrobox_app_MainActivity_nativeUnload(
     {
         std::lock_guard<std::mutex> lock(frameMutex);
         videoFrame.clear();
+        frameWidth = 160;
+        frameHeight = 144;
     }
 
     buttons = 0;
@@ -382,4 +412,3 @@ Java_com_retrobox_app_MainActivity_getEngineStatus(
 
     return env->NewStringUTF(status.c_str());
 }
-
