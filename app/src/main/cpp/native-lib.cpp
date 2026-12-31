@@ -39,7 +39,6 @@ static void* fceummHandle = nullptr;
 
 static std::atomic<unsigned> buttons{0};
 
-// Funciones Libretro de FCEUmm.
 struct FceummApi {
     decltype(&retro_set_environment) set_environment = nullptr;
     decltype(&retro_set_video_refresh) set_video_refresh = nullptr;
@@ -59,7 +58,6 @@ struct FceummApi {
 
 static FceummApi nes;
 
-// AUDIO
 static void audioSample(int16_t left, int16_t right) {
     (void)left;
     (void)right;
@@ -70,7 +68,6 @@ static size_t audioBatch(const int16_t* data, size_t frames) {
     return frames;
 }
 
-// INPUT
 static void inputPoll() {
 }
 
@@ -91,7 +88,6 @@ static int16_t inputState(
     return (buttons.load() & (1u << id)) ? 1 : 0;
 }
 
-// VIDEO
 static void videoRefresh(
     const void* data,
     unsigned width,
@@ -136,7 +132,6 @@ static void videoRefresh(
     }
 }
 
-// LOG
 static void retroLog(
     enum retro_log_level level,
     const char* format,
@@ -163,7 +158,6 @@ static void retroLog(
     va_end(args);
 }
 
-// LIBRETRO ENVIRONMENT
 static bool environmentCallback(
     unsigned command,
     void* data
@@ -230,7 +224,6 @@ static bool environmentCallback(
     }
 }
 
-// CONFIGURAR CALLBACKS
 static void configureCallbacks() {
     retro_set_environment(environmentCallback);
     retro_set_video_refresh(videoRefresh);
@@ -240,7 +233,6 @@ static void configureCallbacks() {
     retro_set_input_state(inputState);
 }
 
-// INICIALIZAR GAMBATTE
 static bool startGambatte() {
     configureCallbacks();
 
@@ -257,7 +249,6 @@ static bool startGambatte() {
     return true;
 }
 
-// CARGAR FUNCIONES DE FCEUMM
 static bool loadFceummLibrary() {
     if (fceummHandle) {
         return true;
@@ -294,26 +285,25 @@ static bool loadFceummLibrary() {
     }
 
     LOAD_FCEUMM_FUNCTION(set_environment, "fceumm_retro_set_environment")
-LOAD_FCEUMM_FUNCTION(set_video_refresh, "fceumm_retro_set_video_refresh")
-LOAD_FCEUMM_FUNCTION(set_audio_sample, "fceumm_retro_set_audio_sample")
-LOAD_FCEUMM_FUNCTION(set_audio_sample_batch, "fceumm_retro_set_audio_sample_batch")
-LOAD_FCEUMM_FUNCTION(set_input_poll, "fceumm_retro_set_input_poll")
-LOAD_FCEUMM_FUNCTION(set_input_state, "fceumm_retro_set_input_state")
-LOAD_FCEUMM_FUNCTION(init, "fceumm_retro_init")
-LOAD_FCEUMM_FUNCTION(deinit, "fceumm_retro_deinit")
-LOAD_FCEUMM_FUNCTION(api_version, "fceumm_retro_api_version")
-LOAD_FCEUMM_FUNCTION(get_system_info, "fceumm_retro_get_system_info")
-LOAD_FCEUMM_FUNCTION(load_game, "fceumm_retro_load_game")
-LOAD_FCEUMM_FUNCTION(unload_game, "fceumm_retro_unload_game")
-LOAD_FCEUMM_FUNCTION(run, "fceumm_retro_run")
-LOAD_FCEUMM_FUNCTION(set_controller, "fceumm_retro_set_controller_port_device")
+    LOAD_FCEUMM_FUNCTION(set_video_refresh, "fceumm_retro_set_video_refresh")
+    LOAD_FCEUMM_FUNCTION(set_audio_sample, "fceumm_retro_set_audio_sample")
+    LOAD_FCEUMM_FUNCTION(set_audio_sample_batch, "fceumm_retro_set_audio_sample_batch")
+    LOAD_FCEUMM_FUNCTION(set_input_poll, "fceumm_retro_set_input_poll")
+    LOAD_FCEUMM_FUNCTION(set_input_state, "fceumm_retro_set_input_state")
+    LOAD_FCEUMM_FUNCTION(init, "fceumm_retro_init")
+    LOAD_FCEUMM_FUNCTION(deinit, "fceumm_retro_deinit")
+    LOAD_FCEUMM_FUNCTION(api_version, "fceumm_retro_api_version")
+    LOAD_FCEUMM_FUNCTION(get_system_info, "fceumm_retro_get_system_info")
+    LOAD_FCEUMM_FUNCTION(load_game, "fceumm_retro_load_game")
+    LOAD_FCEUMM_FUNCTION(unload_game, "fceumm_retro_unload_game")
+    LOAD_FCEUMM_FUNCTION(run, "fceumm_retro_run")
+    LOAD_FCEUMM_FUNCTION(set_controller, "fceumm_retro_set_controller_port_device")
 
 #undef LOAD_FCEUMM_FUNCTION
 
     return true;
 }
 
-// DETECTAR ROM NES
 static bool isNesRom(const uint8_t* data, size_t size) {
     return data &&
         size >= 4 &&
@@ -323,7 +313,6 @@ static bool isNesRom(const uint8_t* data, size_t size) {
         data[3] == 0x1A;
 }
 
-// CERRAR MOTOR ACTUAL
 static void stopActiveCore() {
     if (gameLoaded) {
         if (activeCore == CoreType::FCEUMM) {
@@ -348,7 +337,6 @@ static void stopActiveCore() {
     initialized = false;
 }
 
-// CAMBIAR DE MOTOR
 static bool selectCore(CoreType requested) {
     if (activeCore == requested && initialized) {
         return true;
@@ -388,7 +376,6 @@ static bool selectCore(CoreType requested) {
     return false;
 }
 
-// INICIALIZAR MOTOR
 extern "C"
 JNIEXPORT jboolean JNICALL
 Java_com_retrobox_app_MainActivity_nativeInit(
@@ -419,7 +406,6 @@ Java_com_retrobox_app_MainActivity_nativeInit(
     return startGambatte() ? JNI_TRUE : JNI_FALSE;
 }
 
-// CARGAR ROM
 extern "C"
 JNIEXPORT jboolean JNICALL
 Java_com_retrobox_app_MainActivity_nativeLoadGame(
@@ -462,6 +448,17 @@ Java_com_retrobox_app_MainActivity_nativeLoadGame(
     if (!selectCore(requested)) {
         romData.clear();
         return JNI_FALSE;
+    }
+
+    // Descargar el juego anterior si el motor sigue activo.
+    if (gameLoaded) {
+        if (activeCore == CoreType::FCEUMM) {
+            nes.unload_game();
+        } else if (activeCore == CoreType::GAMBATTE) {
+            retro_unload_game();
+        }
+
+        gameLoaded = false;
     }
 
     retro_game_info game = {};
@@ -508,7 +505,6 @@ Java_com_retrobox_app_MainActivity_nativeLoadGame(
     return JNI_FALSE;
 }
 
-// EJECUTAR FOTOGRAMA
 extern "C"
 JNIEXPORT jshortArray JNICALL
 Java_com_retrobox_app_MainActivity_nativeRunFrame(
@@ -558,7 +554,6 @@ Java_com_retrobox_app_MainActivity_nativeRunFrame(
     return result;
 }
 
-// OBTENER ANCHURA
 extern "C"
 JNIEXPORT jint JNICALL
 Java_com_retrobox_app_MainActivity_nativeGetVideoWidth(
@@ -569,7 +564,6 @@ Java_com_retrobox_app_MainActivity_nativeGetVideoWidth(
     return static_cast<jint>(frameWidth);
 }
 
-// OBTENER ALTURA
 extern "C"
 JNIEXPORT jint JNICALL
 Java_com_retrobox_app_MainActivity_nativeGetVideoHeight(
@@ -580,7 +574,6 @@ Java_com_retrobox_app_MainActivity_nativeGetVideoHeight(
     return static_cast<jint>(frameHeight);
 }
 
-// BOTONES
 extern "C"
 JNIEXPORT void JNICALL
 Java_com_retrobox_app_MainActivity_nativeSetButton(
@@ -602,7 +595,6 @@ Java_com_retrobox_app_MainActivity_nativeSetButton(
     }
 }
 
-// CERRAR JUEGO Y MOTOR
 extern "C"
 JNIEXPORT void JNICALL
 Java_com_retrobox_app_MainActivity_nativeUnload(
@@ -626,7 +618,6 @@ Java_com_retrobox_app_MainActivity_nativeUnload(
     buttons.store(0);
 }
 
-// ESTADO DEL MOTOR
 extern "C"
 JNIEXPORT jstring JNICALL
 Java_com_retrobox_app_MainActivity_getEngineStatus(
