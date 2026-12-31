@@ -1,4 +1,3 @@
-
 #include <jni.h>
 #include <android/log.h>
 #include <libretro.h>
@@ -10,13 +9,18 @@
 #include <mutex>
 #include <atomic>
 #include <cstdarg>
+#include <limits>
 
 #define LOG_TAG "RETROBOX"
 
 static std::string appDirectory;
 static std::vector<uint8_t> romData;
+
 static std::vector<uint16_t> videoFrame;
 static std::mutex frameMutex;
+
+// Protege todas las llamadas al motor Libretro.
+static std::mutex coreMutex;
 
 static unsigned frameWidth = 160;
 static unsigned frameHeight = 144;
@@ -27,10 +31,13 @@ static bool gameLoaded = false;
 static std::atomic<unsigned> buttons{0};
 
 // AUDIO
-static void audioSample(int16_t, int16_t) {
+static void audioSample(int16_t left, int16_t right) {
+    (void)left;
+    (void)right;
 }
 
-static size_t audioBatch(const int16_t*, size_t frames) {
+static size_t audioBatch(const int16_t* data, size_t frames) {
+    (void)data;
     return frames;
 }
 
@@ -44,6 +51,8 @@ static int16_t inputState(
     unsigned index,
     unsigned id
 ) {
+    (void)index;
+
     if (port != 0 ||
         device != RETRO_DEVICE_JOYPAD ||
         id >= 16) {
@@ -64,20 +73,36 @@ static void videoRefresh(
         return;
     }
 
+    const size_t rowBytes =
+        static_cast<size_t>(width) * sizeof(uint16_t);
+
+    if (pitch < rowBytes) {
+        return;
+    }
+
+    if (height >
+        std::numeric_limits<size_t>::max() / width) {
+        return;
+    }
+
     std::lock_guard<std::mutex> lock(frameMutex);
 
     frameWidth = width;
     frameHeight = height;
-    videoFrame.resize(width * height);
+
+    videoFrame.resize(
+        static_cast<size_t>(width) * height
+    );
 
     const uint8_t* source =
         static_cast<const uint8_t*>(data);
 
     for (unsigned y = 0; y < height; y++) {
         memcpy(
-            videoFrame.data() + y * width,
-            source + y * pitch,
-            width * sizeof(uint16_t)
+            videoFrame.data() +
+                static_cast<size_t>(y) * width,
+            source + static_cast<size_t>(y) * pitch,
+            rowBytes
         );
     }
 }
@@ -186,19 +211,26 @@ Java_com_retrobox_app_MainActivity_nativeInit(
     jobject,
     jstring directory
 ) {
+    std::lock_guard<std::mutex> coreLock(coreMutex);
+
     if (initialized) {
         return JNI_TRUE;
     }
 
-    const char* path = env->GetStringUTFChars(
-        directory, nullptr
-    );
-
-    appDirectory = path ? path : "";
-
-    if (path) {
-        env->ReleaseStringUTFChars(directory, path);
+    if (!directory) {
+        return JNI_FALSE;
     }
+
+    const char* path =
+        env->GetStringUTFChars(directory, nullptr);
+
+    if (!path) {
+        return JNI_FALSE;
+    }
+
+    appDirectory = path;
+
+    env->ReleaseStringUTFChars(directory, path);
 
     retro_set_environment(environmentCallback);
     retro_set_video_refresh(videoRefresh);
@@ -227,6 +259,8 @@ Java_com_retrobox_app_MainActivity_nativeLoadGame(
     jobject,
     jbyteArray rom
 ) {
+    std::lock_guard<std::mutex> coreLock(coreMutex);
+
     if (!initialized || !rom) {
         return JNI_FALSE;
     }
@@ -236,13 +270,15 @@ Java_com_retrobox_app_MainActivity_nativeLoadGame(
         gameLoaded = false;
     }
 
+    romData.clear();
+
     jsize length = env->GetArrayLength(rom);
 
     if (length <= 0) {
         return JNI_FALSE;
     }
 
-    romData.resize(length);
+    romData.resize(static_cast<size_t>(length));
 
     env->GetByteArrayRegion(
         rom,
@@ -274,18 +310,22 @@ Java_com_retrobox_app_MainActivity_nativeLoadGame(
 
     bool success = retro_load_game(&game);
 
-    if (success) {
-        gameLoaded = true;
+    {
+        std::lock_guard<std::mutex> frameLock(frameMutex);
 
-        std::lock_guard<std::mutex> lock(frameMutex);
         videoFrame.clear();
         frameWidth = 160;
         frameHeight = 144;
-    } else {
-        romData.clear();
     }
 
-    return success ? JNI_TRUE : JNI_FALSE;
+    if (success) {
+        gameLoaded = true;
+        return JNI_TRUE;
+    }
+
+    romData.clear();
+
+    return JNI_FALSE;
 }
 
 // EJECUTAR FOTOGRAMA
@@ -295,22 +335,30 @@ Java_com_retrobox_app_MainActivity_nativeRunFrame(
     JNIEnv* env,
     jobject
 ) {
+    std::lock_guard<std::mutex> coreLock(coreMutex);
+
     if (!initialized || !gameLoaded) {
         return env->NewShortArray(0);
     }
 
     retro_run();
 
-    std::lock_guard<std::mutex> lock(frameMutex);
+    std::lock_guard<std::mutex> frameLock(frameMutex);
 
     if (videoFrame.empty()) {
         return env->NewShortArray(0);
     }
 
-    jshortArray result =
-        env->NewShortArray(
-            static_cast<jsize>(videoFrame.size())
-        );
+    if (videoFrame.size() >
+        static_cast<size_t>(
+            std::numeric_limits<jsize>::max()
+        )) {
+        return nullptr;
+    }
+
+    jsize size = static_cast<jsize>(videoFrame.size());
+
+    jshortArray result = env->NewShortArray(size);
 
     if (!result) {
         return nullptr;
@@ -319,14 +367,14 @@ Java_com_retrobox_app_MainActivity_nativeRunFrame(
     env->SetShortArrayRegion(
         result,
         0,
-        static_cast<jsize>(videoFrame.size()),
+        size,
         reinterpret_cast<const jshort*>(videoFrame.data())
     );
 
     return result;
 }
 
-// OBTENER ANCHURA DE IMAGEN
+// OBTENER ANCHURA
 extern "C"
 JNIEXPORT jint JNICALL
 Java_com_retrobox_app_MainActivity_nativeGetVideoWidth(
@@ -334,10 +382,11 @@ Java_com_retrobox_app_MainActivity_nativeGetVideoWidth(
     jobject
 ) {
     std::lock_guard<std::mutex> lock(frameMutex);
+
     return static_cast<jint>(frameWidth);
 }
 
-// OBTENER ALTURA DE IMAGEN
+// OBTENER ALTURA
 extern "C"
 JNIEXPORT jint JNICALL
 Java_com_retrobox_app_MainActivity_nativeGetVideoHeight(
@@ -345,6 +394,7 @@ Java_com_retrobox_app_MainActivity_nativeGetVideoHeight(
     jobject
 ) {
     std::lock_guard<std::mutex> lock(frameMutex);
+
     return static_cast<jint>(frameHeight);
 }
 
@@ -377,6 +427,8 @@ Java_com_retrobox_app_MainActivity_nativeUnload(
     JNIEnv*,
     jobject
 ) {
+    std::lock_guard<std::mutex> coreLock(coreMutex);
+
     if (initialized) {
         if (gameLoaded) {
             retro_unload_game();
@@ -388,15 +440,17 @@ Java_com_retrobox_app_MainActivity_nativeUnload(
     }
 
     romData.clear();
+    appDirectory.clear();
 
     {
-        std::lock_guard<std::mutex> lock(frameMutex);
+        std::lock_guard<std::mutex> frameLock(frameMutex);
+
         videoFrame.clear();
         frameWidth = 160;
         frameHeight = 144;
     }
 
-    buttons = 0;
+    buttons.store(0);
 }
 
 // ESTADO DEL MOTOR
