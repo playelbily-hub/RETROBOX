@@ -293,20 +293,20 @@ static bool loadFceummLibrary() {
         return false; \
     }
 
-    LOAD_FCEUMM_FUNCTION(set_environment, "retro_set_environment")
-    LOAD_FCEUMM_FUNCTION(set_video_refresh, "retro_set_video_refresh")
-    LOAD_FCEUMM_FUNCTION(set_audio_sample, "retro_set_audio_sample")
-    LOAD_FCEUMM_FUNCTION(set_audio_sample_batch, "retro_set_audio_sample_batch")
-    LOAD_FCEUMM_FUNCTION(set_input_poll, "retro_set_input_poll")
-    LOAD_FCEUMM_FUNCTION(set_input_state, "retro_set_input_state")
-    LOAD_FCEUMM_FUNCTION(init, "retro_init")
-    LOAD_FCEUMM_FUNCTION(deinit, "retro_deinit")
-    LOAD_FCEUMM_FUNCTION(api_version, "retro_api_version")
-    LOAD_FCEUMM_FUNCTION(get_system_info, "retro_get_system_info")
-    LOAD_FCEUMM_FUNCTION(load_game, "retro_load_game")
-    LOAD_FCEUMM_FUNCTION(unload_game, "retro_unload_game")
-    LOAD_FCEUMM_FUNCTION(run, "retro_run")
-    LOAD_FCEUMM_FUNCTION(set_controller, "retro_set_controller_port_device")
+    LOAD_FCEUMM_FUNCTION(set_environment, "fceumm_retro_set_environment")
+LOAD_FCEUMM_FUNCTION(set_video_refresh, "fceumm_retro_set_video_refresh")
+LOAD_FCEUMM_FUNCTION(set_audio_sample, "fceumm_retro_set_audio_sample")
+LOAD_FCEUMM_FUNCTION(set_audio_sample_batch, "fceumm_retro_set_audio_sample_batch")
+LOAD_FCEUMM_FUNCTION(set_input_poll, "fceumm_retro_set_input_poll")
+LOAD_FCEUMM_FUNCTION(set_input_state, "fceumm_retro_set_input_state")
+LOAD_FCEUMM_FUNCTION(init, "fceumm_retro_init")
+LOAD_FCEUMM_FUNCTION(deinit, "fceumm_retro_deinit")
+LOAD_FCEUMM_FUNCTION(api_version, "fceumm_retro_api_version")
+LOAD_FCEUMM_FUNCTION(get_system_info, "fceumm_retro_get_system_info")
+LOAD_FCEUMM_FUNCTION(load_game, "fceumm_retro_load_game")
+LOAD_FCEUMM_FUNCTION(unload_game, "fceumm_retro_unload_game")
+LOAD_FCEUMM_FUNCTION(run, "fceumm_retro_run")
+LOAD_FCEUMM_FUNCTION(set_controller, "fceumm_retro_set_controller_port_device")
 
 #undef LOAD_FCEUMM_FUNCTION
 
