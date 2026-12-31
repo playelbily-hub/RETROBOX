@@ -26,7 +26,28 @@ private val Cream = Color(0xFFF4EBD0)
 private val Mint = Color(0xFF9FE3B2)
 private val Amber = Color(0xFFFFC66D)
 
-class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity() {private fun openTestGame() {
+    val intent = Intent().apply {
+        setClassName(
+            "com.retroarch",
+            "com.retroarch.browser.retroactivity.RetroActivityFuture"
+        )
+        putExtra(
+            "ROM",
+            "/storage/emulated/0/ROMs/SuperMarioBrosMini.gb"
+        )
+    }
+
+    try {
+        startActivity(intent)
+    } catch (e: android.content.ActivityNotFoundException) {
+        android.widget.Toast.makeText(
+            this,
+            "No se ha encontrado RetroArch",
+            android.widget.Toast.LENGTH_LONG
+        ).show()
+    }
+}
     private val picker = registerForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
