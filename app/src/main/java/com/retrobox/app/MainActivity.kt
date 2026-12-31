@@ -188,46 +188,61 @@ class MainActivity : ComponentActivity() {
                 it.uri.toString() == selectedGame
             }
 
-            LaunchedEffect(isPlaying) {
-                while (isPlaying) {
-                    try {
-                        val frame = withContext(Dispatchers.Default) {
-                            val pixels = nativeRunFrame()
-                            val width = nativeGetVideoWidth()
-                            val height = nativeGetVideoHeight()
-                            Triple(pixels, width, height)
-                        }
+            
+LaunchedEffect(isPlaying) {
+    val frameInterval = 16_666_667L
+    var lastFrameTime = 0L
 
-                        val pixels = frame.first
-                        val width = frame.second
-                        val height = frame.third
+    while (isPlaying) {
+        try {
+            val frameTime = withFrameNanos { it }
 
-                        if (
-                            pixels.isNotEmpty() &&
-                            width > 0 &&
-                            height > 0 &&
-                            pixels.size == width * height
-                        ) {
-                            val bitmap = Bitmap.createBitmap(
-                                width,
-                                height,
-                                Bitmap.Config.RGB_565
-                            )
+            if (lastFrameTime == 0L) {
+                lastFrameTime = frameTime - frameInterval
+            }
 
-                            bitmap.copyPixelsFromBuffer(
-                                ShortBuffer.wrap(pixels)
-                            )
+            val elapsed = frameTime - lastFrameTime
 
-                            screenImage = bitmap.asImageBitmap()
-                        }
-                    } catch (_: Exception) {
-                        gameStatus = "Error al ejecutar el juego"
-                        isPlaying = false
-                    }
+            if (elapsed >= frameInterval) {
+                lastFrameTime = frameTime -
+                    (elapsed % frameInterval)
 
-                    delay(16)
+                val frame = withContext(Dispatchers.Default) {
+                    val pixels = nativeRunFrame()
+                    val width = nativeGetVideoWidth()
+                    val height = nativeGetVideoHeight()
+                    Triple(pixels, width, height)
+                }
+
+                val pixels = frame.first
+                val width = frame.second
+                val height = frame.third
+
+                if (
+                    pixels.isNotEmpty() &&
+                    width > 0 &&
+                    height > 0 &&
+                    pixels.size == width * height
+                ) {
+                    val bitmap = Bitmap.createBitmap(
+                        width,
+                        height,
+                        Bitmap.Config.RGB_565
+                    )
+
+                    bitmap.copyPixelsFromBuffer(
+                        ShortBuffer.wrap(pixels)
+                    )
+
+                    screenImage = bitmap.asImageBitmap()
                 }
             }
+        } catch (_: Exception) {
+            gameStatus = "Error al ejecutar el juego"
+            isPlaying = false
+        }
+    }
+}
 
             MaterialTheme(
                 colorScheme = darkColorScheme(
