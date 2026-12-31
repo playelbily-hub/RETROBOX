@@ -6,7 +6,7 @@ project(retrobox_engine)
 include(FetchContent)
 
 # =====================================================
-# GAME BOY / GAME BOY COLOR - GAMBATTE
+# GAMBATTE - GAME BOY / GAME BOY COLOR
 # =====================================================
 
 FetchContent_Declare(
@@ -28,10 +28,7 @@ set(LIBRETRO_DIR ${GAMBATTE_ROOT}/libgambatte/libretro)
 set(COMMON_DIR ${GAMBATTE_ROOT}/common)
 set(LIBRETRO_COMMON ${GAMBATTE_ROOT}/libgambatte/libretro-common)
 
-add_library(
-    retrobox_engine
-    SHARED
-
+add_library(retrobox_engine SHARED
     native-lib.cpp
 
     ${CORE_DIR}/bootloader.cpp
@@ -87,8 +84,7 @@ add_library(
     ${LIBRETRO_COMMON}/vfs/vfs_implementation.c
 )
 
-target_include_directories(
-    retrobox_engine PRIVATE
+target_include_directories(retrobox_engine PRIVATE
     ${CORE_DIR}
     ${GAMBATTE_ROOT}/libgambatte/include
     ${COMMON_DIR}
@@ -97,8 +93,7 @@ target_include_directories(
     ${LIBRETRO_COMMON}/include
 )
 
-target_compile_definitions(
-    retrobox_engine PRIVATE
+target_compile_definitions(retrobox_engine PRIVATE
     __LIBRETRO__
     HAVE_STDINT_H
     HAVE_INTTYPES_H
@@ -106,17 +101,15 @@ target_compile_definitions(
     CC_RESAMPLER_NO_HIGHPASS
 )
 
-set_target_properties(
-    retrobox_engine PROPERTIES
+set_target_properties(retrobox_engine PROPERTIES
     CXX_STANDARD 17
     CXX_STANDARD_REQUIRED ON
     POSITION_INDEPENDENT_CODE ON
 )
 
 # =====================================================
-# NINTENDO NES - FCEUMM
-# Biblioteca independiente para evitar conflictos
-# con las funciones Libretro de Gambatte.
+# FCEUMM - NINTENDO NES
+# BIBLIOTECA INDEPENDIENTE
 # =====================================================
 
 FetchContent_Declare(
@@ -138,12 +131,13 @@ set(FCEUMM_COMMON
     ${FCEUMM_CORE}/drivers/libretro/libretro-common
 )
 
+# Fuentes de placas y dispositivos de entrada.
 file(GLOB FCEUMM_BOARD_SOURCES CONFIGURE_DEPENDS
-    ${FCEUMM_CORE}/boards/*.c
+    "${FCEUMM_CORE}/boards/*.c"
 )
 
 file(GLOB FCEUMM_INPUT_SOURCES CONFIGURE_DEPENDS
-    ${FCEUMM_CORE}/input/*.c
+    "${FCEUMM_CORE}/input/*.c"
 )
 
 set(FCEUMM_SOURCES
@@ -179,58 +173,57 @@ set(FCEUMM_SOURCES
     ${FCEUMM_CORE}/unif.c
     ${FCEUMM_CORE}/x6502.c
 
-    ${FCEUMM_COMMON}/streams/memory_stream.c
-
+    # Dependencias oficiales libretro-common
     ${FCEUMM_COMMON}/compat/compat_posix_string.c
     ${FCEUMM_COMMON}/compat/compat_snprintf.c
     ${FCEUMM_COMMON}/compat/compat_strcasestr.c
     ${FCEUMM_COMMON}/compat/compat_strl.c
     ${FCEUMM_COMMON}/compat/fopen_utf8.c
+
+    ${FCEUMM_COMMON}/encodings/encoding_crc32.c
     ${FCEUMM_COMMON}/encodings/encoding_utf.c
+
+    ${FCEUMM_COMMON}/features/features_cpu.c
+
     ${FCEUMM_COMMON}/file/file_path.c
     ${FCEUMM_COMMON}/file/file_path_io.c
+
     ${FCEUMM_COMMON}/streams/file_stream.c
-    ${FCEUMM_COMMON}/streams/file_stream_transforms.c
+
+    ${FCEUMM_COMMON}/string/rstrtod.c
     ${FCEUMM_COMMON}/string/stdstring.c
+
     ${FCEUMM_COMMON}/time/rtime.c
     ${FCEUMM_COMMON}/vfs/vfs_implementation.c
 )
 
-add_library(
-    fceumm_core
-    SHARED
+add_library(fceumm_core SHARED
     ${FCEUMM_SOURCES}
 )
 
-target_include_directories(
-    fceumm_core PRIVATE
+target_include_directories(fceumm_core PRIVATE
     ${FCEUMM_CORE}
     ${FCEUMM_CORE}/drivers/libretro
-    ${FCEUMM_CORE}/input
-    ${FCEUMM_CORE}/boards
     ${FCEUMM_CORE}/ntsc
     ${FCEUMM_COMMON}/include
 )
 
-target_compile_definitions(
-    fceumm_core PRIVATE
+target_compile_definitions(fceumm_core PRIVATE
     __LIBRETRO__
     PATH_MAX=1024
-    FCEU_VERSION_NUMERIC=9900
+    FCEU_VERSION_NUMERIC=9901
     FRONTEND_SUPPORTS_RGB565
     HAVE_NTSC_FILTER
 )
 
-target_compile_options(
-    fceumm_core PRIVATE
+target_compile_options(fceumm_core PRIVATE
     -Wno-write-strings
     -Wno-sign-compare
     -Wno-undef
     -Wno-missing-prototypes
 )
 
-set_target_properties(
-    fceumm_core PROPERTIES
+set_target_properties(fceumm_core PROPERTIES
     OUTPUT_NAME "fceumm_core"
     C_STANDARD 99
     C_STANDARD_REQUIRED ON
@@ -244,13 +237,11 @@ set_target_properties(
 find_library(log-lib log)
 find_library(m-lib m)
 
-target_link_libraries(
-    retrobox_engine
+target_link_libraries(retrobox_engine
     ${log-lib}
 )
 
-target_link_libraries(
-    fceumm_core
+target_link_libraries(fceumm_core
     ${log-lib}
     ${m-lib}
 )
