@@ -1,3 +1,4 @@
+
 package com.retrobox.app
 
 import android.net.Uri
@@ -33,6 +34,18 @@ data class GameFile(
 )
 
 class MainActivity : ComponentActivity() {
+
+    companion object {
+        init {
+            System.loadLibrary("retrobox_engine")
+        }
+    }
+
+    private external fun nativeInit(directory: String): Boolean
+    private external fun nativeLoadGame(rom: ByteArray): Boolean
+    private external fun nativeRunFrame(): ShortArray
+    private external fun nativeSetButton(button: Int, pressed: Boolean)
+    private external fun nativeUnload()
 
     private val importedGames = mutableStateListOf<GameFile>()
 
