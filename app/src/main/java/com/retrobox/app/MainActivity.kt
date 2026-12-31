@@ -26,19 +26,19 @@ private val Cream = Color(0xFFF4EBD0)
 private val Mint = Color(0xFF9FE3B2)
 private val Amber = Color(0xFFFFC66D)
 
-class MainActivity : ComponentActivity() {private fun openTestGame() {
+private fun openTestGame() {
     val intent = Intent().apply {
         setClassName(
             "com.retroarch",
             "com.retroarch.browser.retroactivity.RetroActivityFuture"
         )
+
         putExtra(
-    "ROM",
-    "/storage/emulated/0/ROMs/SuperMarioBrosMini.gb"
-)
-putExtra("CONFIGFILE", "")
-putExtra("LIBRETRO", "")
+            "ROM",
+            "/storage/emulated/0/ROMs/SuperMarioBrosMini.gb"
         )
+        putExtra("CONFIGFILE", "")
+        putExtra("LIBRETRO", "")
     }
 
     try {
