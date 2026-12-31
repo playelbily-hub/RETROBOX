@@ -1,8 +1,13 @@
+
 cmake_minimum_required(VERSION 3.22.1)
 
 project(retrobox_engine)
 
 include(FetchContent)
+
+# =====================================================
+# GAME BOY / GAME BOY COLOR - GAMBATTE
+# =====================================================
 
 FetchContent_Declare(
     gambatte
@@ -108,9 +113,144 @@ set_target_properties(
     POSITION_INDEPENDENT_CODE ON
 )
 
+# =====================================================
+# NINTENDO NES - FCEUMM
+# Biblioteca independiente para evitar conflictos
+# con las funciones Libretro de Gambatte.
+# =====================================================
+
+FetchContent_Declare(
+    fceumm
+    GIT_REPOSITORY https://github.com/libretro/libretro-fceumm.git
+    GIT_TAG master
+    GIT_SHALLOW TRUE
+)
+
+FetchContent_GetProperties(fceumm)
+
+if(NOT fceumm_POPULATED)
+    FetchContent_Populate(fceumm)
+endif()
+
+set(FCEUMM_ROOT ${fceumm_SOURCE_DIR})
+set(FCEUMM_CORE ${FCEUMM_ROOT}/src)
+set(FCEUMM_COMMON
+    ${FCEUMM_CORE}/drivers/libretro/libretro-common
+)
+
+file(GLOB FCEUMM_BOARD_SOURCES CONFIGURE_DEPENDS
+    ${FCEUMM_CORE}/boards/*.c
+)
+
+file(GLOB FCEUMM_INPUT_SOURCES CONFIGURE_DEPENDS
+    ${FCEUMM_CORE}/input/*.c
+)
+
+set(FCEUMM_SOURCES
+    ${FCEUMM_BOARD_SOURCES}
+    ${FCEUMM_INPUT_SOURCES}
+
+    ${FCEUMM_CORE}/ntsc/nes_ntsc.c
+
+    ${FCEUMM_CORE}/drivers/libretro/libretro.c
+    ${FCEUMM_CORE}/drivers/libretro/libretro_dipswitch.c
+
+    ${FCEUMM_CORE}/cart.c
+    ${FCEUMM_CORE}/cheat.c
+    ${FCEUMM_CORE}/crc32.c
+    ${FCEUMM_CORE}/fceu-endian.c
+    ${FCEUMM_CORE}/fceu-memory.c
+    ${FCEUMM_CORE}/fceu.c
+    ${FCEUMM_CORE}/fds.c
+    ${FCEUMM_CORE}/fds_apu.c
+    ${FCEUMM_CORE}/file.c
+    ${FCEUMM_CORE}/filter.c
+    ${FCEUMM_CORE}/general.c
+    ${FCEUMM_CORE}/input.c
+    ${FCEUMM_CORE}/md5.c
+    ${FCEUMM_CORE}/nsf.c
+    ${FCEUMM_CORE}/palette.c
+    ${FCEUMM_CORE}/ppu.c
+    ${FCEUMM_CORE}/sound.c
+    ${FCEUMM_CORE}/state.c
+    ${FCEUMM_CORE}/video.c
+    ${FCEUMM_CORE}/vsuni.c
+    ${FCEUMM_CORE}/ines.c
+    ${FCEUMM_CORE}/unif.c
+    ${FCEUMM_CORE}/x6502.c
+
+    ${FCEUMM_COMMON}/streams/memory_stream.c
+
+    ${FCEUMM_COMMON}/compat/compat_posix_string.c
+    ${FCEUMM_COMMON}/compat/compat_snprintf.c
+    ${FCEUMM_COMMON}/compat/compat_strcasestr.c
+    ${FCEUMM_COMMON}/compat/compat_strl.c
+    ${FCEUMM_COMMON}/compat/fopen_utf8.c
+    ${FCEUMM_COMMON}/encodings/encoding_utf.c
+    ${FCEUMM_COMMON}/file/file_path.c
+    ${FCEUMM_COMMON}/file/file_path_io.c
+    ${FCEUMM_COMMON}/streams/file_stream.c
+    ${FCEUMM_COMMON}/streams/file_stream_transforms.c
+    ${FCEUMM_COMMON}/string/stdstring.c
+    ${FCEUMM_COMMON}/time/rtime.c
+    ${FCEUMM_COMMON}/vfs/vfs_implementation.c
+)
+
+add_library(
+    fceumm_core
+    SHARED
+    ${FCEUMM_SOURCES}
+)
+
+target_include_directories(
+    fceumm_core PRIVATE
+    ${FCEUMM_CORE}
+    ${FCEUMM_CORE}/drivers/libretro
+    ${FCEUMM_CORE}/input
+    ${FCEUMM_CORE}/boards
+    ${FCEUMM_CORE}/ntsc
+    ${FCEUMM_COMMON}/include
+)
+
+target_compile_definitions(
+    fceumm_core PRIVATE
+    __LIBRETRO__
+    PATH_MAX=1024
+    FCEU_VERSION_NUMERIC=9900
+    FRONTEND_SUPPORTS_RGB565
+    HAVE_NTSC_FILTER
+)
+
+target_compile_options(
+    fceumm_core PRIVATE
+    -Wno-write-strings
+    -Wno-sign-compare
+    -Wno-undef
+    -Wno-missing-prototypes
+)
+
+set_target_properties(
+    fceumm_core PROPERTIES
+    OUTPUT_NAME "fceumm_core"
+    C_STANDARD 99
+    C_STANDARD_REQUIRED ON
+    POSITION_INDEPENDENT_CODE ON
+)
+
+# =====================================================
+# LIBRERIAS DEL SISTEMA
+# =====================================================
+
 find_library(log-lib log)
+find_library(m-lib m)
 
 target_link_libraries(
     retrobox_engine
     ${log-lib}
+)
+
+target_link_libraries(
+    fceumm_core
+    ${log-lib}
+    ${m-lib}
 )
