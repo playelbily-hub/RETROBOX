@@ -1,6 +1,6 @@
+
 package com.retrobox.app
 
-import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -28,47 +28,26 @@ private val Amber = Color(0xFFFFC66D)
 
 class MainActivity : ComponentActivity() {
 
-    private fun openTestGame() {
-        val intent = Intent().apply {
-            setClassName(
-                "com.retroarch",
-                "com.retroarch.browser.retroactivity.RetroActivityFuture"
-            )
-
-            putExtra(
-                "ROM",
-                "/storage/emulated/0/ROMs/SuperMarioBrosMini.gb"
-            )
-
-            putExtra(
-                "LIBRETRO",
-                "/data/user/0/com.retroarch/cores/gambatte_libretro_android.so"
-            )
-        }
-
-        try {
-            startActivity(intent)
-        } catch (e: android.content.ActivityNotFoundException) {
-            android.widget.Toast.makeText(
-                this,
-                "No se ha encontrado RetroArch",
-                android.widget.Toast.LENGTH_LONG
-            ).show()
-        }
-    }
-
     private val picker = registerForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
         if (uris.isNotEmpty()) {
-            uris.forEach {
-                contentResolver.takePersistableUriPermission(
-                    it,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION
-                )
+            uris.forEach { uri ->
+                try {
+                    contentResolver.takePersistableUriPermission(
+                        uri,
+                        android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                } catch (_: SecurityException) {
+                    // La selección sigue siendo válida para esta sesión.
+                }
             }
+
+            importedCount += uris.size
         }
     }
+
+    private var importedCount by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -76,10 +55,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             var selected by remember {
                 mutableStateOf("Game Boy / GBA")
-            }
-
-            var count by remember {
-                mutableIntStateOf(0)
             }
 
             MaterialTheme(
@@ -122,7 +97,7 @@ class MainActivity : ComponentActivity() {
                             )
 
                             Text(
-                                "$count archivos importados",
+                                "$importedCount archivos importados",
                                 color = Cream,
                                 fontSize = 20.sp
                             )
@@ -131,12 +106,6 @@ class MainActivity : ComponentActivity() {
                                 picker.launch(arrayOf("*/*"))
                             }) {
                                 Text("IMPORTAR JUEGOS")
-                            }
-
-                            Button(onClick = {
-                                openTestGame()
-                            }) {
-                                Text("PROBAR JUEGO")
                             }
                         }
                     }
