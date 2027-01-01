@@ -20,7 +20,8 @@
 enum class CoreType {
     NONE,
     GAMBATTE,
-    FCEUMM
+    FCEUMM,
+    MGBA
 };
 
 static std::string appDirectory;
@@ -38,6 +39,7 @@ static bool gameLoaded = false;
 
 static CoreType activeCore = CoreType::NONE;
 static void* fceummHandle = nullptr;
+static void* mgbaHandle = nullptr;
 
 static std::atomic<unsigned> buttons{0};
 
@@ -59,6 +61,7 @@ struct FceummApi {
 };
 
 static FceummApi nes;
+static FceummApi gba;
 
 static void audioSample(int16_t left, int16_t right) {
     (void)left;
@@ -306,6 +309,61 @@ static bool loadFceummLibrary() {
     return true;
 }
 
+static bool loadMgbaLibrary() {
+    if (mgbaHandle) {
+        return true;
+    }
+
+    mgbaHandle = dlopen(
+        "libmgba_libretro.so",
+        RTLD_NOW | RTLD_LOCAL
+    );
+
+    if (!mgbaHandle) {
+        __android_log_print(
+            ANDROID_LOG_ERROR,
+            LOG_TAG,
+            "No se pudo cargar mGBA: %s",
+            dlerror()
+        );
+        return false;
+    }
+
+#define LOAD_MGBA_FUNCTION(member, symbol) \
+    gba.member = reinterpret_cast<decltype(gba.member)>( \
+        dlsym(mgbaHandle, symbol) \
+    ); \
+    if (!gba.member) { \
+        __android_log_print( \
+            ANDROID_LOG_ERROR, LOG_TAG, \
+            "Falta símbolo mGBA: %s", symbol \
+        ); \
+        dlclose(mgbaHandle); \
+        mgbaHandle = nullptr; \
+        gba = {}; \
+        return false; \
+    }
+
+    LOAD_MGBA_FUNCTION(set_environment, "retro_set_environment")
+    LOAD_MGBA_FUNCTION(set_video_refresh, "retro_set_video_refresh")
+    LOAD_MGBA_FUNCTION(set_audio_sample, "retro_set_audio_sample")
+    LOAD_MGBA_FUNCTION(set_audio_sample_batch, "retro_set_audio_sample_batch")
+    LOAD_MGBA_FUNCTION(set_input_poll, "retro_set_input_poll")
+    LOAD_MGBA_FUNCTION(set_input_state, "retro_set_input_state")
+    LOAD_MGBA_FUNCTION(init, "retro_init")
+    LOAD_MGBA_FUNCTION(deinit, "retro_deinit")
+    LOAD_MGBA_FUNCTION(api_version, "retro_api_version")
+    LOAD_MGBA_FUNCTION(get_system_info, "retro_get_system_info")
+    LOAD_MGBA_FUNCTION(load_game, "retro_load_game")
+    LOAD_MGBA_FUNCTION(unload_game, "retro_unload_game")
+    LOAD_MGBA_FUNCTION(run, "retro_run")
+    LOAD_MGBA_FUNCTION(set_controller, "retro_set_controller_port_device")
+
+#undef LOAD_MGBA_FUNCTION
+
+    return true;
+}
+
 static bool isNesRom(const uint8_t* data, size_t size) {
     return data &&
         size >= 4 &&
@@ -321,6 +379,8 @@ static void stopActiveCore() {
             nes.unload_game();
         } else if (activeCore == CoreType::GAMBATTE) {
             retro_unload_game();
+        } else if (activeCore == CoreType::MGBA) {
+            gba.unload_game();
         }
 
         gameLoaded = false;
@@ -333,6 +393,11 @@ static void stopActiveCore() {
         nes = {};
     } else if (activeCore == CoreType::GAMBATTE) {
         retro_deinit();
+    } else if (activeCore == CoreType::MGBA && mgbaHandle) {
+        gba.deinit();
+        dlclose(mgbaHandle);
+        mgbaHandle = nullptr;
+        gba = {};
     }
 
     activeCore = CoreType::NONE;
@@ -372,6 +437,26 @@ static bool selectCore(CoreType requested) {
         activeCore = CoreType::FCEUMM;
         initialized = true;
 
+        return true;
+    }
+
+    if (requested == CoreType::MGBA) {
+        if (!loadMgbaLibrary()) {
+            return false;
+        }
+
+        gba.set_environment(environmentCallback);
+        gba.set_video_refresh(videoRefresh);
+        gba.set_audio_sample(audioSample);
+        gba.set_audio_sample_batch(audioBatch);
+        gba.set_input_poll(inputPoll);
+        gba.set_input_state(inputState);
+
+        gba.init();
+        gba.set_controller(0, RETRO_DEVICE_JOYPAD);
+
+        activeCore = CoreType::MGBA;
+        initialized = true;
         return true;
     }
 
@@ -471,6 +556,8 @@ Java_com_retrobox_app_MainActivity_nativeLoadGame(
     CoreType requested = CoreType::NONE;
     if (extension == ".gb" || extension == ".gbc") {
         requested = CoreType::GAMBATTE;
+    } else if (extension == ".gba") {
+        requested = CoreType::MGBA;
     } else if (extension == ".nes") {
         if (!isNesRom(romData.data(), romData.size())) {
             __android_log_print(
@@ -501,6 +588,8 @@ Java_com_retrobox_app_MainActivity_nativeLoadGame(
             nes.unload_game();
         } else if (activeCore == CoreType::GAMBATTE) {
             retro_unload_game();
+        } else if (activeCore == CoreType::MGBA) {
+            gba.unload_game();
         }
 
         gameLoaded = false;
@@ -516,6 +605,8 @@ Java_com_retrobox_app_MainActivity_nativeLoadGame(
 
     if (activeCore == CoreType::FCEUMM) {
         nes.get_system_info(&systemInfo);
+    } else if (activeCore == CoreType::MGBA) {
+        gba.get_system_info(&systemInfo);
     } else {
         retro_get_system_info(&systemInfo);
     }
@@ -529,6 +620,8 @@ Java_com_retrobox_app_MainActivity_nativeLoadGame(
 
     if (activeCore == CoreType::FCEUMM) {
         success = nes.load_game(&game);
+    } else if (activeCore == CoreType::MGBA) {
+        success = gba.load_game(&game);
     } else {
         success = retro_load_game(&game);
     }
@@ -564,6 +657,8 @@ Java_com_retrobox_app_MainActivity_nativeRunFrame(
 
     if (activeCore == CoreType::FCEUMM) {
         nes.run();
+    } else if (activeCore == CoreType::MGBA) {
+        gba.run();
     } else {
         retro_run();
     }
@@ -675,14 +770,18 @@ Java_com_retrobox_app_MainActivity_getEngineStatus(
 
     if (activeCore == CoreType::FCEUMM && nes.api_version) {
         version = nes.api_version();
+    } else if (activeCore == CoreType::MGBA && gba.api_version) {
+        version = gba.api_version();
     } else {
         version = retro_api_version();
     }
 
-    std::string name =
-        activeCore == CoreType::FCEUMM
-        ? "FCEUmm"
-        : "Gambatte";
+    std::string name = "Gambatte";
+    if (activeCore == CoreType::FCEUMM) {
+        name = "FCEUmm";
+    } else if (activeCore == CoreType::MGBA) {
+        name = "mGBA";
+    }
 
     std::string status =
         "RETROBILY " + name +
