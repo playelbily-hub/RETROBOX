@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private external fun nativeInit(directory: String): Boolean
-    private external fun nativeLoadGame(rom: ByteArray): Boolean
+    private external fun nativeLoadGame(fileName: String, rom: ByteArray): Boolean
     private external fun nativeRunFrame(): ShortArray
     private external fun nativeGetVideoWidth(): Int
     private external fun nativeGetVideoHeight(): Int
@@ -534,7 +534,7 @@ class MainActivity : ComponentActivity() {
                                                             ) {
                                                                 nativeInit(
                                                                     filesDir.absolutePath
-                                                                ) && nativeLoadGame(rom)
+                                                                ) && nativeLoadGame(game.name, rom)
                                                             }
 
                                                             if (loaded) {
@@ -543,8 +543,15 @@ class MainActivity : ComponentActivity() {
                                                                 setGameImmersive(true)
                                                                 isPlaying = true
                                                             } else {
-                                                                gameStatus =
-                                                                    "No se pudo cargar la ROM"
+                                                                val extension = game.name.substringAfterLast('.', "").lowercase()
+                                                                gameStatus = when (extension) {
+                                                                    "zip" -> "Los ZIP de MAME todavía no están integrados."
+                                                                    "gba" -> "GBA todavía no está integrado en esta versión."
+                                                                    "nds" -> "Nintendo DS todavía no está integrado."
+                                                                    "iso", "bin", "cue" -> "PlayStation 1 todavía no está integrado."
+                                                                    "z64", "n64", "v64" -> "Nintendo 64 todavía no está integrado."
+                                                                    else -> "Formato no compatible todavía. Game Boy: .gb/.gbc · NES: .nes"
+                                                                }
                                                             }
                                                         }
                                                     } catch (_: Exception) {
