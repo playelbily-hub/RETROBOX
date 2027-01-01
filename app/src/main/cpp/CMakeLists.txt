@@ -248,6 +248,60 @@ set_target_properties(fceumm_core PROPERTIES
 )
 
 # =====================================================
+# mGBA - GAME BOY ADVANCE
+# NUCLEO LIBRETRO INDEPENDIENTE
+# =====================================================
+
+FetchContent_Declare(
+    mgba
+    GIT_REPOSITORY https://github.com/libretro/mgba.git
+    GIT_TAG master
+    GIT_SHALLOW TRUE
+)
+
+FetchContent_GetProperties(mgba)
+
+if(NOT mgba_POPULATED)
+    FetchContent_Populate(mgba)
+endif()
+
+# Compilar únicamente el núcleo Libretro GBA, sin frontends de escritorio.
+set(BINARY_NAME mgba CACHE STRING "" FORCE)
+set(BUILD_LIBRETRO ON CACHE BOOL "" FORCE)
+set(SKIP_LIBRARY ON CACHE BOOL "" FORCE)
+set(BUILD_QT OFF CACHE BOOL "" FORCE)
+set(BUILD_SDL OFF CACHE BOOL "" FORCE)
+set(BUILD_TEST OFF CACHE BOOL "" FORCE)
+set(BUILD_SUITE OFF CACHE BOOL "" FORCE)
+set(BUILD_CINEMA OFF CACHE BOOL "" FORCE)
+set(BUILD_HEADLESS OFF CACHE BOOL "" FORCE)
+set(BUILD_EXAMPLE OFF CACHE BOOL "" FORCE)
+set(BUILD_PYTHON OFF CACHE BOOL "" FORCE)
+set(BUILD_PERF OFF CACHE BOOL "" FORCE)
+set(BUILD_SHARED OFF CACHE BOOL "" FORCE)
+set(BUILD_STATIC OFF CACHE BOOL "" FORCE)
+set(DISABLE_DEPS ON CACHE BOOL "" FORCE)
+set(M_CORE_GBA ON CACHE BOOL "" FORCE)
+set(M_CORE_GB OFF CACHE BOOL "" FORCE)
+
+add_subdirectory(
+    ${mgba_SOURCE_DIR}
+    ${mgba_BINARY_DIR}
+    EXCLUDE_FROM_ALL
+)
+
+if(TARGET mgba_libretro)
+    # Prefijo lib para que Android empaquete y encuentre la biblioteca como .so.
+    set_target_properties(mgba_libretro PROPERTIES
+        PREFIX "lib"
+        OUTPUT_NAME "mgba_libretro"
+        POSITION_INDEPENDENT_CODE ON
+    )
+else()
+    message(FATAL_ERROR "No se ha generado el objetivo mgba_libretro")
+endif()
+
+# =====================================================
 # LIBRERIAS DEL SISTEMA
 # =====================================================
 
