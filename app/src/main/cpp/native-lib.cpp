@@ -13,7 +13,7 @@
 #include <cstdarg>
 #include <limits>
 
-#define LOG_TAG "RETROBOX"
+#define LOG_TAG "RETROBILY"
 
 enum class CoreType {
     NONE,
