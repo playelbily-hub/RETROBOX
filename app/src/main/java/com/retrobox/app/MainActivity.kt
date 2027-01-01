@@ -298,7 +298,7 @@ class MainActivity : ComponentActivity() {
                         }
 
                         Text(
-                            "RETROBOX  |  M PERFORMANCE",
+                            "RETROBILY  |  M PERFORMANCE",
                             modifier = Modifier
                                 .align(Alignment.TopStart)
                                 .padding(14.dp),
@@ -620,7 +620,7 @@ class MainActivity : ComponentActivity() {
                             PerformanceStripes()
 
                             Text(
-                                "RETROBOX · BMW M PERFORMANCE · V0.3",
+                                "RETROBILY · BMW M PERFORMANCE · V0.3",
                                 color = Grey,
                                 fontSize = 10.sp,
                                 modifier = Modifier.align(Alignment.CenterHorizontally)
@@ -877,7 +877,7 @@ fun GameButton(
     }
 }
 
-// CABECERA RETROBOX
+// CABECERA RETROBILY
 
 @Composable
 fun ArcadeHero() {
@@ -917,7 +917,7 @@ fun ArcadeHero() {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    "RETROBOX",
+                    "RETROBILY",
                     color = Cream,
                     fontSize = 34.sp,
                     fontWeight = FontWeight.Black
