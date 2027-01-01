@@ -1,6 +1,6 @@
-# RETROBOX — Android starter (v0.1)
+# RETROBILY — Android starter (v0.1)
 
-RETROBOX is a native Android/Jetpack Compose starter for a classic-console frontend.
+RETROBILY is a native Android/Jetpack Compose starter for a classic-console frontend.
 
 ## Included in this first build
 - Retro-inspired dark UI
@@ -13,7 +13,7 @@ RETROBOX is a native Android/Jetpack Compose starter for a classic-console front
 This is a frontend prototype, **not yet a functioning emulator**. It does not execute game files. Real gameplay requires integrating legally distributable emulator cores (for example through a compatible libretro-based implementation), implementing per-system core selection, controller input, audio/video rendering, save states and BIOS handling where required.
 
 ## Legal note
-Import only game files and firmware/BIOS files that you are legally entitled to use. RETROBOX does not include games, BIOS files, copyrighted assets or download links.
+Import only game files and firmware/BIOS files that you are legally entitled to use. RETROBILY does not include games, BIOS files, copyrighted assets or download links.
 
 ## Build
 1. Open this folder in Android Studio (recent stable version).
