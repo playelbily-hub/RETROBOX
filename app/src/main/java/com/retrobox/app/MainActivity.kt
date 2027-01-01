@@ -546,11 +546,11 @@ class MainActivity : ComponentActivity() {
                                                                 val extension = game.name.substringAfterLast('.', "").lowercase()
                                                                 gameStatus = when (extension) {
                                                                     "zip" -> "Los ZIP de MAME todavía no están integrados."
-                                                                    "gba" -> "GBA todavía no está integrado en esta versión."
+                                                                    "gba" -> "No se pudo iniciar GBA. Comprueba que la ROM sea válida."
                                                                     "nds" -> "Nintendo DS todavía no está integrado."
                                                                     "iso", "bin", "cue" -> "PlayStation 1 todavía no está integrado."
                                                                     "z64", "n64", "v64" -> "Nintendo 64 todavía no está integrado."
-                                                                    else -> "Formato no compatible todavía. Game Boy: .gb/.gbc · NES: .nes"
+                                                                    else -> "Formato no compatible. Admitidos: Game Boy (.gb/.gbc), GBA (.gba) y NES (.nes)."
                                                                 }
                                                             }
                                                         }
