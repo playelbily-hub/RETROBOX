@@ -13,6 +13,7 @@
 #include <cstdarg>
 #include <limits>
 #include <algorithm>
+#include <cctype>
 
 #define LOG_TAG "RETROBILY"
 
