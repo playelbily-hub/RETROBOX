@@ -1,5 +1,5 @@
 
-name: Build RETROBOX APK
+name: Build RETROBILY APK
 
 on:
   workflow_dispatch:
@@ -26,11 +26,11 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Compilar RETROBOX
+      - name: Compilar RETROBILY
         run: gradle assembleDebug
 
       - name: Guardar APK
         uses: actions/upload-artifact@v4
         with:
-          name: RETROBOX-APK
+          name: RETROBILY-APK
           path: app/build/outputs/apk/debug/app-debug.apk
