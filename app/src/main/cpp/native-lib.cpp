@@ -640,7 +640,7 @@ Java_com_retrobox_app_MainActivity_getEngineStatus(
         : "Gambatte";
 
     std::string status =
-        "RETROBOX " + name +
+        "RETROBILY " + name +
         " API v" + std::to_string(version);
 
     return env->NewStringUTF(status.c_str());
