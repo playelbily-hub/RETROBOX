@@ -12,6 +12,7 @@
 #include <atomic>
 #include <cstdarg>
 #include <limits>
+#include <algorithm>
 
 #define LOG_TAG "RETROBILY"
 
@@ -411,6 +412,7 @@ JNIEXPORT jboolean JNICALL
 Java_com_retrobox_app_MainActivity_nativeLoadGame(
     JNIEnv* env,
     jobject,
+    jstring fileName,
     jbyteArray rom
 ) {
     std::lock_guard<std::mutex> lock(coreMutex);
@@ -440,10 +442,52 @@ Java_com_retrobox_app_MainActivity_nativeLoadGame(
         return JNI_FALSE;
     }
 
-    CoreType requested = isNesRom(
-        romData.data(),
-        romData.size()
-    ) ? CoreType::FCEUMM : CoreType::GAMBATTE;
+    // Seleccionar el núcleo por extensión: nunca enviar por defecto
+    // una ROM desconocida a Gambatte.
+    if (!fileName) {
+        romData.clear();
+        return JNI_FALSE;
+    }
+
+    const char* rawName = env->GetStringUTFChars(fileName, nullptr);
+    if (!rawName) {
+        romData.clear();
+        return JNI_FALSE;
+    }
+
+    std::string name(rawName);
+    env->ReleaseStringUTFChars(fileName, rawName);
+
+    const size_t dot = name.find_last_of('.');
+    std::string extension = dot == std::string::npos
+        ? std::string()
+        : name.substr(dot);
+    std::transform(
+        extension.begin(), extension.end(), extension.begin(),
+        [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); }
+    );
+
+    CoreType requested = CoreType::NONE;
+    if (extension == ".gb" || extension == ".gbc") {
+        requested = CoreType::GAMBATTE;
+    } else if (extension == ".nes") {
+        if (!isNesRom(romData.data(), romData.size())) {
+            __android_log_print(
+                ANDROID_LOG_WARN, LOG_TAG,
+                "Archivo .nes sin cabecera iNES válida"
+            );
+            romData.clear();
+            return JNI_FALSE;
+        }
+        requested = CoreType::FCEUMM;
+    } else {
+        __android_log_print(
+            ANDROID_LOG_WARN, LOG_TAG,
+            "Formato todavía no compatible: %s", extension.c_str()
+        );
+        romData.clear();
+        return JNI_FALSE;
+    }
 
     if (!selectCore(requested)) {
         romData.clear();
