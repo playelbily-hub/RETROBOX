@@ -3,6 +3,9 @@ name: Build RETROBILY APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/multisistema
 
 permissions:
   contents: read
